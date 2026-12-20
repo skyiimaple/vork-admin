@@ -234,8 +234,8 @@ const eventPagination = computed(() => ({
                   :key="index"
                   class="flex flex-wrap justify-between gap-2 py-3 text-sm"
                 >
-                  <span class="break-all">{{ regionLabel(region) }}</span
-                  ><span class="text-muted-foreground tabular-nums"
+                  <span class="break-all">{{ regionLabel(region) }}</span><span
+                    class="text-muted-foreground tabular-nums"
                     >{{ region.visitors }} 人 · {{ region.pageViews }} PV</span
                   >
                 </li>
