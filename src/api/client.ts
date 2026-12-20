@@ -55,7 +55,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const collection = /^\/api\/v1\/admin\/(posts|users|roles|permissions|menus)$/.exec(path)?.[1]
+  const collection = /^\/api\/v1\/admin\/(users|roles|permissions|menus)$/.exec(path)?.[1]
   if (collection && (!init.method || init.method.toUpperCase() === 'GET')) {
     const list = await collectPages<unknown>((pageIndex, pageSize) =>
       request<Page<unknown>>(`${path}?pageIndex=${pageIndex}&pageSize=${pageSize}`, init),

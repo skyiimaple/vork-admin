@@ -5,7 +5,7 @@ import { useRoute } from 'vue-router'
 import { VIcon, VSidebar } from 'vork-ui'
 import { api } from '@/api/client'
 import type { MenuNode } from '@/api/types'
-import { fallbackNav, filterNav, resolveNavIcon } from '@/nav'
+import { filterNav, resolveNavIcon, withFallbackNav } from '@/nav'
 import { useAuthStore } from '@/stores/auth-store'
 
 defineProps<{ collapsed?: boolean }>()
@@ -28,12 +28,19 @@ type SidebarItem = {
 type SidebarGroup = { id: string; title: string; children: SidebarItem[] }
 
 const groups = computed<SidebarGroup[]>(() => {
-  const source = filterNav(menus.data.value?.menus ?? fallbackNav, auth.can)
+  const source = filterNav(withFallbackNav(menus.data.value?.menus), auth.can)
   const items = source.flatMap((group) =>
     group.children.map((item) => ({ ...item, sourceGroup: group.title })),
   )
   const workspaceRoutes = new Set(['/dashboard', '/analytics', '/chats'])
-  const businessRoutes = new Set(['/users', '/articles', '/media-svgs'])
+  const businessRoutes = new Set([
+    '/users',
+    '/articles',
+    '/media-svgs',
+    '/categories',
+    '/publish-tokens',
+    '/article-audit-logs',
+  ])
   const systemRoutes = new Set(['/roles', '/menus', '/permissions', '/account', '/ai-gateway'])
   const used = new Set<string | number>()
   const select = (routes: Set<string>) =>

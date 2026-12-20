@@ -62,6 +62,25 @@ export const router = createRouter({
           meta: { title: 'SVG 动图库', group: 'content', permission: 'media:manage' },
         },
         {
+          path: 'categories',
+          component: () => import('@/views/categories.vue'),
+          meta: {
+            title: '文章分类',
+            group: 'content',
+            permissionAny: ['article:list', 'article:write'],
+          },
+        },
+        {
+          path: 'publish-tokens',
+          component: () => import('@/views/publish-tokens.vue'),
+          meta: { title: '发布令牌', group: 'content', permission: 'article:token' },
+        },
+        {
+          path: 'article-audit-logs',
+          component: () => import('@/views/article-audit-logs.vue'),
+          meta: { title: '文章审计', group: 'content', permission: 'article:list' },
+        },
+        {
           path: 'ai-gateway',
           component: () => import('@/views/ai-gateway.vue'),
           meta: { title: 'AI 平台中心', group: 'system', permission: 'ai:manage' },

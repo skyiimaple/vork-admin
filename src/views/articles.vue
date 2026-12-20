@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import type { ColumnDef } from '@tanstack/vue-table'
-import { computed, h, ref } from 'vue'
+import { computed, h, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { VButton, VCheckbox, VInput } from 'vork-ui'
-import { api, errorMessage } from '@/api/client'
-import type { Post, PostInput } from '@/api/types'
+import { VBadge, VButton, VCheckbox, VInput } from 'vork-ui'
+import {
+  deleteAdminPost,
+  getAdminPost,
+  listAdminPosts,
+  loadManagedCategories,
+  postToInput,
+  updateAdminPost,
+} from '@/api/blog'
+import { errorMessage } from '@/api/client'
+import type { PostContentType, PostSource, PostStatus, PostSummary } from '@/api/types'
 import ConfirmationDialog from '@/components/confirmation-dialog.vue'
 import DataTable from '@/components/data-table.vue'
 import FormDialog from '@/components/form-dialog.vue'
@@ -17,6 +25,7 @@ import StatusBadge from '@/components/status-badge.vue'
 import { useClientTable } from '@/composables/use-client-table'
 import { useConfirmation } from '@/composables/use-confirmation'
 import { useAuthStore } from '@/stores/auth-store'
+import { CONTENT_TYPE_LABELS, SOURCE_LABELS, contentTypeLabel, sourceLabel } from '@/utils/blog'
 import { formatShanghai } from '@/utils/time'
 
 const { confirmation, requestConfirmation, resolveConfirmation } = useConfirmation()
@@ -27,48 +36,66 @@ const queryClient = useQueryClient()
 const error = ref('')
 const creating = ref(false)
 const draftTitle = ref('')
-const draftStatus = ref<Post['status']>('DRAFT')
+const draftStatus = ref<PostStatus>('DRAFT')
 const dense = ref(false)
-const status = ref<'ALL' | Post['status']>('ALL')
+const pageIndex = ref(1)
+const pageSize = 20
+const keyword = ref('')
+const status = ref<'ALL' | PostStatus>('ALL')
+const category = ref('ALL')
+const contentType = ref<'ALL' | PostContentType>('ALL')
+const source = ref<'ALL' | PostSource>('ALL')
+const featured = ref<'ALL' | 'true' | 'false'>('ALL')
+
+const filters = computed(() => ({
+  pageIndex: pageIndex.value,
+  pageSize,
+  q: keyword.value.trim() || undefined,
+  status: status.value === 'ALL' ? undefined : status.value,
+  category: category.value === 'ALL' ? undefined : category.value,
+  contentType: contentType.value === 'ALL' ? undefined : contentType.value,
+  source: source.value === 'ALL' ? undefined : source.value,
+  featured: featured.value === 'ALL' ? undefined : featured.value === 'true',
+}))
 
 const postsQuery = useQuery({
-  queryKey: ['posts'],
-  queryFn: () => api<{ posts: Post[] }>('/api/v1/admin/posts'),
+  queryKey: computed(() => ['posts', filters.value]),
+  queryFn: () => listAdminPosts(filters.value),
 })
-const rows = computed(() => postsQuery.data.value?.posts ?? [])
-
-function toInput(post: Post, next: Post['status']): PostInput {
-  return {
-    slug: post.slug,
-    title: post.title,
-    summary: post.summary,
-    bodyMarkdown: post.bodyMarkdown,
-    category: post.category,
-    tags: post.tags,
-    status: next,
-    publishedAt: next === 'PUBLISHED' ? post.publishedAt : null,
-  }
-}
+const categoriesQuery = useQuery({
+  queryKey: ['categories', 'managed'],
+  queryFn: loadManagedCategories,
+})
+const rows = computed(() => postsQuery.data.value?.list ?? [])
+const total = computed(() => postsQuery.data.value?.total ?? 0)
+const hasFilters = computed(
+  () =>
+    Boolean(keyword.value.trim()) ||
+    status.value !== 'ALL' ||
+    category.value !== 'ALL' ||
+    contentType.value !== 'ALL' ||
+    source.value !== 'ALL' ||
+    featured.value !== 'ALL',
+)
 
 const saveStatus = useMutation({
-  mutationFn: (input: { id: number; body: PostInput }) =>
-    api<Post>(`/api/v1/admin/posts/${input.id}`, {
-      method: 'PUT',
-      body: JSON.stringify(input.body),
-    }),
+  mutationFn: async (input: { id: number; status: PostStatus }) => {
+    const post = await getAdminPost(input.id)
+    return updateAdminPost(input.id, postToInput(post, input.status))
+  },
   onSuccess: async () => {
     await queryClient.invalidateQueries({ queryKey: ['posts'] })
   },
 })
 
 const removePost = useMutation({
-  mutationFn: (id: number) => api(`/api/v1/admin/posts/${id}`, { method: 'DELETE' }),
+  mutationFn: (id: number) => deleteAdminPost(id),
   onSuccess: async () => {
     await queryClient.invalidateQueries({ queryKey: ['posts'] })
   },
 })
 
-const columns: ColumnDef<ListFeatures, Post>[] = [
+const columns: ColumnDef<ListFeatures, PostSummary>[] = [
   {
     id: 'select',
     header: ({ table }) =>
@@ -90,16 +117,37 @@ const columns: ColumnDef<ListFeatures, Post>[] = [
     header: '标题',
     cell: ({ row }) =>
       h('div', [
-        h('div', { class: 'font-medium' }, row.original.title),
+        h('div', { class: 'flex flex-wrap items-center gap-1.5' }, [
+          h('span', { class: 'font-medium' }, row.original.title),
+          row.original.featured ? h(VBadge, { tone: 'warning' }, () => '精选') : null,
+        ]),
         row.original.summary
           ? h('div', { class: 'text-muted-foreground mt-0.5 text-sm' }, row.original.summary)
           : null,
       ]),
   },
   {
+    accessorKey: 'contentType',
+    header: '类型',
+    cell: ({ row }) => contentTypeLabel(row.original.contentType),
+  },
+  {
+    accessorKey: 'source',
+    header: '来源',
+    cell: ({ row }) =>
+      h(StatusBadge, {
+        label: sourceLabel(row.original.source),
+        active: row.original.source === 'AI',
+      }),
+  },
+  {
+    accessorKey: 'category',
+    header: '分类',
+    cell: ({ row }) => h('span', { class: 'text-muted-foreground' }, row.original.category || '—'),
+  },
+  {
     accessorKey: 'status',
     header: '状态',
-    filterFn: (row, columnId, value) => value === 'ALL' || row.getValue(columnId) === value,
     cell: ({ row }) =>
       h(StatusBadge, {
         label: row.original.status === 'PUBLISHED' ? '已发布' : '草稿',
@@ -125,10 +173,7 @@ const columns: ColumnDef<ListFeatures, Post>[] = [
               void saveStatus
                 .mutateAsync({
                   id: row.original.id,
-                  body: toInput(
-                    row.original,
-                    row.original.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED',
-                  ),
+                  status: row.original.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED',
                 })
                 .catch((reason) => {
                   error.value = errorMessage(reason)
@@ -149,17 +194,23 @@ const columns: ColumnDef<ListFeatures, Post>[] = [
   },
 ]
 
-const { table, globalFilter } = useClientTable(rows, columns)
+const { table } = useClientTable(rows, columns)
+table.setPageSize(100)
+
+watch([keyword, status, category, contentType, source, featured], () => {
+  pageIndex.value = 1
+  table.resetRowSelection()
+})
 
 function resetFilters() {
-  globalFilter.value = ''
-  applyStatus('ALL')
-  table.setPageIndex(0)
-}
-
-function applyStatus(value: 'ALL' | Post['status']) {
-  status.value = value
-  table.setColumnFilters(value === 'ALL' ? [] : [{ id: 'status', value }])
+  keyword.value = ''
+  status.value = 'ALL'
+  category.value = 'ALL'
+  contentType.value = 'ALL'
+  source.value = 'ALL'
+  featured.value = 'ALL'
+  pageIndex.value = 1
+  table.resetRowSelection()
 }
 
 function openCreate() {
@@ -177,12 +228,17 @@ function enterEditor() {
 }
 
 function exportCsv() {
-  const selected = table.getFilteredRowModel().rows.map((row) => row.original)
-  const header = ['标题', '摘要', '状态', '更新时间']
-  const lines = selected.map((post) =>
+  const selected = table.getSelectedRowModel().rows.map((row) => row.original)
+  const sourceRows = selected.length ? selected : rows.value
+  const header = ['标题', '摘要', '类型', '来源', '分类', '精选', '状态', '更新时间']
+  const lines = sourceRows.map((post) =>
     [
       post.title,
       post.summary,
+      CONTENT_TYPE_LABELS[post.contentType],
+      SOURCE_LABELS[post.source],
+      post.category,
+      post.featured ? '是' : '否',
       post.status === 'PUBLISHED' ? '已发布' : '草稿',
       formatShanghai(post.updatedAt),
     ]
@@ -211,6 +267,14 @@ async function removeSelected() {
     error.value = errorMessage(reason)
   }
 }
+
+const categoryOptions = computed(() => [
+  { label: '全部分类', value: 'ALL' },
+  ...(categoriesQuery.data.value ?? []).map((item) => ({
+    label: item.enabled ? item.name : `${item.name}（停用）`,
+    value: item.name,
+  })),
+])
 </script>
 
 <template>
@@ -219,11 +283,11 @@ async function removeSelected() {
   </p>
   <list-frame
     title="文章"
-    description="管理草稿与已发布内容。"
+    description="按服务端分页管理草稿、AI 快讯与周报。"
     fill-height
     :class="dense ? 'text-xs' : ''"
     @reset="resetFilters"
-    @query="table.setPageIndex(0)"
+    @query="postsQuery.refetch()"
   >
     <template #actions>
       <v-button
@@ -233,35 +297,86 @@ async function removeSelected() {
         @click="removeSelected"
         >删除所选</v-button
       >
-      <v-button variant="outline" size="sm" @click="exportCsv">导出</v-button>
-      <v-button variant="primary" size="sm" @click="openCreate">+ 新建文章</v-button>
+      <v-button variant="outline" size="sm" @click="exportCsv">导出本页</v-button>
+      <v-button
+        v-if="auth.can('article:write') || auth.can('article:publish')"
+        variant="primary"
+        size="sm"
+        @click="openCreate"
+        >+ 新建文章</v-button
+      >
     </template>
     <template #filters>
       <v-input
-        v-model="globalFilter"
+        v-model="keyword"
         size="sm"
         class="w-full"
-        placeholder="筛选标题…"
+        placeholder="搜索标题、摘要或标识…"
         aria-label="关键词"
         clearable
       />
       <form-select
+        v-model="status"
         size="sm"
         class="w-full"
-        :model-value="status"
         aria-label="文章状态"
         :options="[
-          { label: '全部', value: 'ALL' },
+          { label: '全部状态', value: 'ALL' },
           { label: '草稿', value: 'DRAFT' },
           { label: '已发布', value: 'PUBLISHED' },
         ]"
-        @update:model-value="applyStatus"
       />
+      <form-select
+        v-model="contentType"
+        size="sm"
+        class="w-full"
+        aria-label="内容类型"
+        :options="[
+          { label: '全部类型', value: 'ALL' },
+          { label: '深度稿', value: 'DEEP_DIVE' },
+          { label: 'AI 快讯', value: 'AI_BRIEF' },
+          { label: '周报', value: 'WEEKLY_DIGEST' },
+        ]"
+      />
+    </template>
+    <template #moreFilters>
+      <label class="list-filter-field">
+        分类
+        <form-select v-model="category" aria-label="文章分类" :options="categoryOptions" />
+      </label>
+      <label class="list-filter-field">
+        来源
+        <form-select
+          v-model="source"
+          aria-label="文章来源"
+          :options="[
+            { label: '全部来源', value: 'ALL' },
+            { label: '人工', value: 'MANUAL' },
+            { label: 'AI', value: 'AI' },
+          ]"
+        />
+      </label>
+      <label class="list-filter-field">
+        精选
+        <form-select
+          v-model="featured"
+          aria-label="是否精选"
+          :options="[
+            { label: '全部', value: 'ALL' },
+            { label: '仅精选', value: 'true' },
+            { label: '非精选', value: 'false' },
+          ]"
+        />
+      </label>
     </template>
     <template #view>
       <v-button variant="outline" size="sm" @click="dense = !dense">视图</v-button>
     </template>
-    <data-table :table="table">
+    <data-table
+      :table="table"
+      :remote="{ pageIndex, pageSize, total }"
+      @page-change="pageIndex = $event"
+    >
       <template #empty>
         <div class="py-8">
           <p v-if="postsQuery.isPending.value" class="text-muted-foreground" role="status">
@@ -273,7 +388,7 @@ async function removeSelected() {
               >重新加载</v-button
             >
           </div>
-          <template v-else-if="!postsQuery.data.value?.posts.length"
+          <template v-else-if="!total && !hasFilters"
             ><h2 class="text-base font-semibold">还没有文章</h2>
             <p class="text-muted-foreground mt-2 text-sm">创建第一篇草稿，开始写作。</p>
             <v-button
@@ -288,7 +403,7 @@ async function removeSelected() {
           <template v-else
             ><p>没有匹配的文章</p>
             <p class="text-muted-foreground mt-2 text-sm">
-              试试其他关键词，或调整状态筛选。
+              试试其他关键词，或调整状态、类型、来源筛选。
             </p></template
           >
         </div>

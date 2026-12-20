@@ -28,19 +28,31 @@ export interface SetupResponse {
   registrationOpen: boolean
 }
 
-export interface Post {
+export type PostStatus = 'DRAFT' | 'PUBLISHED'
+export type PostSource = 'MANUAL' | 'AI'
+export type PostContentType = 'DEEP_DIVE' | 'AI_BRIEF' | 'WEEKLY_DIGEST'
+export type ArticleScope = 'article:list' | 'article:write' | 'article:publish'
+
+export interface PostSummary {
   id: number
   slug: string
   title: string
   summary: string
-  bodyMarkdown: string
   category: string
   tags: string[]
-  status: 'DRAFT' | 'PUBLISHED'
+  status: PostStatus
   publishedAt: string | null
-  createdAt: string
-  updatedAt: string
+  createdAt: string | null
+  updatedAt: string | null
   authorName: string
+  source: PostSource
+  sourceUrls: string[]
+  contentType: PostContentType
+  featured: boolean
+}
+
+export interface Post extends PostSummary {
+  bodyMarkdown: string
 }
 
 export interface PostInput {
@@ -50,8 +62,87 @@ export interface PostInput {
   bodyMarkdown: string
   category: string
   tags: string[]
-  status: 'DRAFT' | 'PUBLISHED'
+  status: PostStatus
   publishedAt?: string | null
+  source?: PostSource
+  sourceUrls?: string[]
+  contentType?: PostContentType
+  featured?: boolean
+  idempotencyKey?: string
+  upsert?: boolean
+}
+
+export interface PostListQuery {
+  pageIndex?: number
+  pageSize?: number
+  status?: PostStatus
+  category?: string
+  tag?: string
+  contentType?: PostContentType
+  featured?: boolean
+  q?: string
+  from?: string
+  to?: string
+  source?: PostSource
+}
+
+export interface Category {
+  id: number
+  name: string
+  slug: string
+  description: string | null
+  sortOrder: number
+  enabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CategoryInput {
+  name: string
+  slug?: string
+  description?: string | null
+  sortOrder?: number
+  enabled?: boolean
+}
+
+export interface PublishToken {
+  id: number
+  name: string
+  tokenPrefix: string
+  scopes: ArticleScope[]
+  expiresAt: string | null
+  revokedAt: string | null
+  lastUsedAt: string | null
+  createdBy: number | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PublishTokenCreated extends PublishToken {
+  plainToken: string
+}
+
+export interface PublishTokenInput {
+  name: string
+  scopes?: ArticleScope[]
+  expiresAt?: string | null
+}
+
+export interface ArticleAuditLog {
+  id: number
+  actorType: 'USER' | 'TOKEN'
+  actorId: number | null
+  action: 'CREATE' | 'UPDATE' | 'PUBLISH' | 'DELETE'
+  postId: number | null
+  postSlug: string | null
+  summary: Record<string, unknown>
+  createdAt: string | null
+}
+
+export interface AuditLogQuery {
+  pageIndex?: number
+  pageSize?: number
+  postId?: number
 }
 
 export interface RoleRecord {
