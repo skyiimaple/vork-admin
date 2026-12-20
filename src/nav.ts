@@ -1,0 +1,186 @@
+import type { MenuNode } from '@/api/types'
+
+export const navIcons: Record<string, string> = {
+  'layout-dashboard': 'layout-dashboard',
+  'chart-no-axes-combined': 'chart-no-axes-combined',
+  'message-square': 'message-square',
+  'file-text': 'file-text',
+  sparkles: 'sparkles',
+  'brain-circuit': 'brain-circuit',
+  users: 'users',
+  shield: 'shield',
+  menu: 'menu',
+  lock: 'lock',
+  'circle-user': 'circle-user',
+}
+
+export function resolveNavIcon(icon: string | null | undefined): string {
+  if (!icon) return 'circle'
+  return navIcons[icon] ?? icon
+}
+
+export const fallbackNav: MenuNode[] = [
+  {
+    id: 1,
+    title: '概览',
+    route: null,
+    type: 'DIRECTORY',
+    icon: null,
+    permissionCode: null,
+    sortOrder: 1,
+    children: [
+      {
+        id: 2,
+        title: '看板',
+        route: '/dashboard',
+        type: 'MENU',
+        icon: 'layout-dashboard',
+        permissionCode: 'dashboard:view',
+        sortOrder: 1,
+        children: [],
+      },
+      {
+        id: 12,
+        title: '访问统计',
+        route: '/analytics',
+        type: 'MENU',
+        icon: 'chart-no-axes-combined',
+        permissionCode: 'analytics:read',
+        sortOrder: 3,
+        children: [],
+      },
+      {
+        id: 3,
+        title: 'Chats',
+        route: '/chats',
+        type: 'MENU',
+        icon: 'message-square',
+        permissionCode: 'chat:view',
+        sortOrder: 2,
+        children: [],
+      },
+    ],
+  },
+  {
+    id: 4,
+    title: '内容',
+    route: null,
+    type: 'DIRECTORY',
+    icon: null,
+    permissionCode: null,
+    sortOrder: 2,
+    children: [
+      {
+        id: 5,
+        title: '文章',
+        route: '/articles',
+        type: 'MENU',
+        icon: 'file-text',
+        permissionCode: 'article:list',
+        sortOrder: 1,
+        children: [],
+      },
+      {
+        id: 13,
+        title: 'SVG 动图库',
+        route: '/media-svgs',
+        type: 'MENU',
+        icon: 'sparkles',
+        permissionCode: 'media:manage',
+        sortOrder: 2,
+        children: [],
+      },
+    ],
+  },
+  {
+    id: 6,
+    title: '系统',
+    route: null,
+    type: 'DIRECTORY',
+    icon: null,
+    permissionCode: null,
+    sortOrder: 3,
+    children: [
+      {
+        id: 7,
+        title: '用户',
+        route: '/users',
+        type: 'MENU',
+        icon: 'users',
+        permissionCode: 'user:list',
+        sortOrder: 1,
+        children: [],
+      },
+      {
+        id: 8,
+        title: '角色',
+        route: '/roles',
+        type: 'MENU',
+        icon: 'shield',
+        permissionCode: 'role:manage',
+        sortOrder: 2,
+        children: [],
+      },
+      {
+        id: 9,
+        title: '菜单',
+        route: '/menus',
+        type: 'MENU',
+        icon: 'menu',
+        permissionCode: 'menu:manage',
+        sortOrder: 3,
+        children: [],
+      },
+      {
+        id: 10,
+        title: '权限',
+        route: '/permissions',
+        type: 'MENU',
+        icon: 'lock',
+        permissionCode: 'permission:manage',
+        sortOrder: 4,
+        children: [],
+      },
+      {
+        id: 11,
+        title: '账户',
+        route: '/account',
+        type: 'MENU',
+        icon: 'circle-user',
+        permissionCode: null,
+        sortOrder: 5,
+        children: [],
+      },
+      {
+        id: 14,
+        title: 'AI 平台中心',
+        route: '/ai-gateway',
+        type: 'MENU',
+        icon: 'brain-circuit',
+        permissionCode: 'ai:manage',
+        sortOrder: 6,
+        children: [],
+      },
+    ],
+  },
+]
+
+export function filterNav(nodes: MenuNode[], can: (code: string) => boolean): MenuNode[] {
+  const next: MenuNode[] = []
+  for (const node of nodes) {
+    const children = filterNav(node.children, can)
+    const allowed = !node.permissionCode || can(node.permissionCode)
+    if (node.type === 'DIRECTORY') {
+      if (children.length) next.push({ ...node, children })
+      continue
+    }
+    if (allowed) next.push({ ...node, children })
+  }
+  return next
+}
+
+export function initials(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) return 'U'
+  return trimmed.slice(0, 2).toUpperCase()
+}

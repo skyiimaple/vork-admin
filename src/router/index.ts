@@ -1,0 +1,130 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth-store'
+
+export const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    { path: '/login', component: () => import('@/views/login.vue'), meta: { title: '登录' } },
+    {
+      path: '/register',
+      component: () => import('@/views/login.vue'),
+      meta: { title: '注册管理员' },
+    },
+    {
+      path: '/',
+      component: () => import('@/components/admin-shell.vue'),
+      meta: { requiresAuth: true },
+      children: [
+        { path: '', redirect: '/dashboard' },
+        {
+          path: 'dashboard',
+          component: () => import('@/views/dashboard.vue'),
+          meta: { title: '看板', group: 'overview', permission: 'dashboard:view' },
+        },
+        {
+          path: 'analytics',
+          component: () => import('@/views/analytics.vue'),
+          meta: { title: '访问统计', group: 'overview', permission: 'analytics:read' },
+        },
+        {
+          path: 'chats',
+          component: () => import('@/views/chats.vue'),
+          meta: { title: 'Chats', group: 'overview', permission: 'chat:view' },
+        },
+        {
+          path: 'articles',
+          component: () => import('@/views/articles.vue'),
+          meta: { title: '文章', group: 'content', permission: 'article:list' },
+        },
+        {
+          path: 'articles/new',
+          component: () => import('@/views/article-editor.vue'),
+          meta: {
+            title: '新文章',
+            group: 'content',
+            permissionAny: ['article:write', 'article:publish'],
+            bleed: true,
+          },
+        },
+        {
+          path: 'articles/:id/edit',
+          component: () => import('@/views/article-editor.vue'),
+          meta: {
+            title: '编辑文章',
+            group: 'content',
+            permissionAny: ['article:write', 'article:publish'],
+            bleed: true,
+          },
+        },
+        {
+          path: 'media-svgs',
+          component: () => import('@/views/media-svgs.vue'),
+          meta: { title: 'SVG 动图库', group: 'content', permission: 'media:manage' },
+        },
+        {
+          path: 'ai-gateway',
+          component: () => import('@/views/ai-gateway.vue'),
+          meta: { title: 'AI 平台中心', group: 'system', permission: 'ai:manage' },
+        },
+        {
+          path: 'users',
+          component: () => import('@/views/users.vue'),
+          meta: { title: '用户', group: 'system', permission: 'user:list' },
+        },
+        {
+          path: 'roles',
+          component: () => import('@/views/roles.vue'),
+          meta: { title: '角色', group: 'system', permission: 'role:manage' },
+        },
+        {
+          path: 'menus',
+          component: () => import('@/views/menus.vue'),
+          meta: { title: '菜单', group: 'system', permission: 'menu:manage' },
+        },
+        {
+          path: 'permissions',
+          component: () => import('@/views/permissions.vue'),
+          meta: { title: '权限', group: 'system', permission: 'permission:manage' },
+        },
+        {
+          path: 'account',
+          component: () => import('@/views/account.vue'),
+          meta: { title: '账户', group: 'system' },
+        },
+        {
+          path: 'forbidden',
+          component: () => import('@/views/forbidden.vue'),
+          meta: { title: '没有权限' },
+        },
+        { path: 'posts', redirect: '/articles' },
+        { path: 'posts/new', redirect: '/articles/new' },
+        { path: 'posts/:id', redirect: (to) => `/articles/${String(to.params.id)}/edit` },
+      ],
+    },
+  ],
+})
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.restore()
+  if (to.path === '/register') {
+    const setup = await auth.setup().catch(() => null)
+    if (!setup?.registrationOpen) return { path: '/login' }
+  }
+  if (to.matched.some((record) => record.meta.requiresAuth) && !auth.token) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  if ((to.path === '/login' || to.path === '/register') && auth.token) return { path: '/dashboard' }
+  const any = to.meta.permissionAny
+  const one = to.meta.permission
+  const allowed = Array.isArray(any)
+    ? any.some((code) => auth.can(String(code)))
+    : typeof one === 'string'
+      ? auth.can(one)
+      : true
+  if (!allowed) return { path: '/forbidden' }
+})
+
+router.afterEach((to) => {
+  document.title = `${String(to.meta.title || 'manage')} · vork manage`
+})
