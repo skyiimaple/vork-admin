@@ -41,6 +41,7 @@ const groups = computed<SidebarGroup[]>(() => {
     '/publish-tokens',
     '/article-audit-logs',
   ])
+  const blogRoutes = new Set(['/files'])
   const systemRoutes = new Set(['/roles', '/menus', '/permissions', '/account', '/ai-gateway'])
   const used = new Set<string | number>()
   const select = (routes: Set<string>) =>
@@ -57,11 +58,13 @@ const groups = computed<SidebarGroup[]>(() => {
       })
   const workspace = select(workspaceRoutes)
   const business = select(businessRoutes)
+  const blog = select(blogRoutes)
   const system = select(systemRoutes)
   const unknown = items.filter((item) => !used.has(item.id))
   const next: SidebarGroup[] = [
     { id: 'workspace', title: '工作空间', children: workspace },
     { id: 'business', title: '业务管理', children: business },
+    { id: 'blog', title: '博客管理', children: blog },
     { id: 'system', title: '系统设置', children: system },
   ]
   for (const item of unknown) {
