@@ -12,6 +12,9 @@ export const navIcons: Record<string, string> = {
   menu: 'menu',
   lock: 'lock',
   'circle-user': 'circle-user',
+  folder: 'folder',
+  key: 'key',
+  'clipboard-list': 'clipboard-list',
 }
 
 export function resolveNavIcon(icon: string | null | undefined): string {
@@ -90,6 +93,36 @@ export const fallbackNav: MenuNode[] = [
         sortOrder: 2,
         children: [],
       },
+      {
+        id: 15,
+        title: '文章分类',
+        route: '/categories',
+        type: 'MENU',
+        icon: 'folder',
+        permissionCode: 'article:write',
+        sortOrder: 3,
+        children: [],
+      },
+      {
+        id: 16,
+        title: '发布令牌',
+        route: '/publish-tokens',
+        type: 'MENU',
+        icon: 'key',
+        permissionCode: 'article:token',
+        sortOrder: 4,
+        children: [],
+      },
+      {
+        id: 17,
+        title: '文章审计',
+        route: '/article-audit-logs',
+        type: 'MENU',
+        icon: 'clipboard-list',
+        permissionCode: 'article:list',
+        sortOrder: 5,
+        children: [],
+      },
     ],
   },
   {
@@ -164,6 +197,35 @@ export const fallbackNav: MenuNode[] = [
     ],
   },
 ]
+
+function collectRoutes(nodes: MenuNode[], routes = new Set<string>()): Set<string> {
+  for (const node of nodes) {
+    if (node.route) routes.add(node.route)
+    collectRoutes(node.children, routes)
+  }
+  return routes
+}
+
+export function withFallbackNav(menus: MenuNode[] | undefined | null): MenuNode[] {
+  if (!menus?.length) return fallbackNav
+  const existing = collectRoutes(menus)
+  const missing = fallbackNav.flatMap((group) =>
+    group.children.filter((item) => item.route && !existing.has(item.route)),
+  )
+  if (!missing.length) return menus
+  const next = menus.map((group) => ({ ...group, children: [...group.children] }))
+  for (const item of missing) {
+    const fallbackGroup = fallbackNav.find((group) =>
+      group.children.some((child) => child.route === item.route),
+    )
+    const target =
+      next.find((group) => group.title === fallbackGroup?.title) ??
+      next.find((group) => group.type === 'DIRECTORY')
+    if (target) target.children.push({ ...item, children: [] })
+    else if (fallbackGroup) next.push({ ...fallbackGroup, children: [{ ...item, children: [] }] })
+  }
+  return next
+}
 
 export function filterNav(nodes: MenuNode[], can: (code: string) => boolean): MenuNode[] {
   const next: MenuNode[] = []

@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 import { VCommandPalette, type VCommandItem } from 'vork-ui'
 import { api } from '@/api/client'
 import type { MenuNode } from '@/api/types'
-import { fallbackNav, filterNav, resolveNavIcon } from '@/nav'
+import { filterNav, resolveNavIcon, withFallbackNav } from '@/nav'
 import { useAuthStore } from '@/stores/auth-store'
 import { useUiStore } from '@/stores/ui-store'
 
@@ -20,7 +20,7 @@ const menus = useQuery({
 
 const items = computed<VCommandItem[]>(() => {
   const flat: VCommandItem[] = []
-  for (const group of filterNav(menus.data.value?.menus ?? fallbackNav, auth.can)) {
+  for (const group of filterNav(withFallbackNav(menus.data.value?.menus), auth.can)) {
     for (const item of group.children) {
       if (item.route) {
         flat.push({

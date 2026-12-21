@@ -33,6 +33,9 @@ it('hides analytics navigation without analytics:read', () => {
     filterNav(fallbackNav, can).flatMap((node) => node.children.map((child) => child.route))
   expect(routes(() => false)).not.toContain('/analytics')
   expect(routes((code) => code === 'analytics:read')).toContain('/analytics')
+  expect(routes((code) => code === 'article:write')).toContain('/categories')
+  expect(routes((code) => code === 'article:token')).toContain('/publish-tokens')
+  expect(routes((code) => code === 'article:list')).toContain('/article-audit-logs')
 })
 it('formats anonymous region fallbacks and Shanghai dates', () => {
   expect(regionLabel({ country: null, region: '', city: null })).toBe('未知地区')

@@ -35,6 +35,28 @@ it('reads every page before exposing the existing full-list view shape', async (
   expect(await api('/api/v1/admin/users')).toEqual({ users: [{ id: 1 }, { id: 2 }] })
   expect(fetcher.mock.calls[1]?.[0]).toContain('pageIndex=2')
 })
+it('returns a single admin posts page instead of collecting every article', async () => {
+  mockStorage()
+  const fetcher = vi.fn().mockResolvedValue(
+    Response.json(
+      envelope({
+        list: [{ id: 1, title: 'slim' }],
+        pageIndex: 1,
+        pageSize: 20,
+        total: 40,
+      }),
+    ),
+  )
+  vi.stubGlobal('fetch', fetcher)
+  expect(await api('/api/v1/admin/posts')).toEqual({
+    list: [{ id: 1, title: 'slim' }],
+    pageIndex: 1,
+    pageSize: 20,
+    total: 40,
+  })
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  expect(fetcher.mock.calls[0]?.[0]).toBe('/api/v1/admin/posts')
+})
 it('rejects business failures even when HTTP is successful', async () => {
   mockStorage()
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(envelope(null, false))))

@@ -4,8 +4,9 @@ import { computed } from 'vue'
 import { VButton, VCard, VIcon, VStatCard } from 'vork-ui'
 import { getAiAlerts } from '@/api/ai-gateway'
 import { siteLabels, type AnalyticsSite, type AnalyticsSummary } from '@/api/analytics'
+import { listAdminPosts } from '@/api/blog'
 import { ApiError, api } from '@/api/client'
-import type { Post, RoleRecord, User } from '@/api/types'
+import type { RoleRecord, User } from '@/api/types'
 import StatusBadge from '@/components/status-badge.vue'
 import { useAuthStore } from '@/stores/auth-store'
 import { formatShanghai } from '@/utils/time'
@@ -23,9 +24,23 @@ const analyticsQuery = useQuery({
   retry: false,
 })
 const postsQuery = useQuery({
-  queryKey: ['posts'],
+  queryKey: ['posts', 'dashboard'],
   enabled: computed(() => auth.can('article:list')),
-  queryFn: () => api<{ posts: Post[] }>('/api/v1/admin/posts'),
+  queryFn: async () => {
+    const [recentPage, publishedPage, draftPage] = await Promise.all([
+      listAdminPosts({ pageIndex: 1, pageSize: 20 }),
+      listAdminPosts({ pageIndex: 1, pageSize: 1, status: 'PUBLISHED' }),
+      listAdminPosts({ pageIndex: 1, pageSize: 1, status: 'DRAFT' }),
+    ])
+    return {
+      recent: [...recentPage.list]
+        .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
+        .slice(0, 5),
+      total: recentPage.total,
+      published: publishedPage.total,
+      drafts: draftPage.total,
+    }
+  },
   retry: (count, error) => !quiet(error) && count < 1,
 })
 const usersQuery = useQuery({
@@ -47,14 +62,13 @@ const aiAlertsQuery = useQuery({
   retry: (count, error) => !quiet(error) && count < 1,
 })
 
-const posts = computed(() => postsQuery.data.value?.posts ?? [])
-const published = computed(() => posts.value.filter((post) => post.status === 'PUBLISHED').length)
-const recent = computed(() =>
-  [...posts.value].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5),
-)
+const recent = computed(() => postsQuery.data.value?.recent ?? [])
 const cards = computed(() => [
-  { label: '文章总数', value: postsQuery.data.value ? String(posts.value.length) : '—' },
-  { label: '已发布', value: postsQuery.data.value ? String(published.value) : '—' },
+  { label: '文章总数', value: postsQuery.data.value ? String(postsQuery.data.value.total) : '—' },
+  {
+    label: '已发布',
+    value: postsQuery.data.value ? String(postsQuery.data.value.published) : '—',
+  },
   {
     label: '用户',
     value: usersQuery.data.value ? String(usersQuery.data.value.users.length) : '—',
@@ -105,7 +119,7 @@ const siteRows = computed(() => {
       percent: Math.max(4, Math.round((row.visitors / max) * 100)),
     }))
 })
-const draftCount = computed(() => posts.value.filter((post) => post.status !== 'PUBLISHED').length)
+const draftCount = computed(() => postsQuery.data.value?.drafts ?? 0)
 const attentionItems = computed(() => {
   const items = (aiAlertsQuery.data.value?.alerts ?? []).slice(0, 3).map((alert) => ({
     icon: 'triangle-alert',

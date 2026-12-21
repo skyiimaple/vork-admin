@@ -9,13 +9,17 @@ import {
   VEmptyState,
   VInput,
   VMotionSvg,
+  VSwitch,
   VTextarea,
   useToast,
 } from 'vork-ui'
 import { createAdminVorkClient } from '@/api/ai-gateway'
-import { api, errorMessage } from '@/api/client'
-import type { Post, PostInput } from '@/api/types'
+import { createAdminPost, getAdminPost, loadManagedCategories, updateAdminPost } from '@/api/blog'
+import { errorMessage } from '@/api/client'
+import type { Post, PostContentType, PostInput, PostSource } from '@/api/types'
 import FormDialog from '@/components/form-dialog.vue'
+import FormSelect from '@/components/form-select.vue'
+import { invalidSourceUrls, normalizeSourceUrls } from '@/utils/blog'
 import { extractMarkdownToc, parseMarkdownSegments } from '@/utils/markdown'
 import { parseTags, suggestSlug } from '@/utils/slug'
 
@@ -26,6 +30,10 @@ interface DraftSnapshot {
   bodyMarkdown: string
   category: string
   tags: string
+  contentType?: PostContentType
+  featured?: boolean
+  source?: PostSource
+  sourceUrls?: string[]
   savedAt: string
 }
 
@@ -58,12 +66,37 @@ const form = reactive({
   category: '笔记',
   tags: '',
   status: 'DRAFT' as Post['status'],
+  contentType: 'DEEP_DIVE' as PostContentType,
+  featured: false,
+  source: 'MANUAL' as PostSource,
+  sourceUrls: [''] as string[],
 })
 
 const loaded = useQuery({
   queryKey: computed(() => ['post', route.params.id]),
   enabled: computed(() => editing.value),
-  queryFn: () => api<Post>(`/api/v1/admin/posts/${String(route.params.id)}`),
+  queryFn: () => getAdminPost(Number(route.params.id)),
+})
+
+const categoriesQuery = useQuery({
+  queryKey: ['categories', 'managed'],
+  queryFn: loadManagedCategories,
+})
+
+const categoryOptions = computed(() => {
+  const items = categoriesQuery.data.value ?? []
+  const enabled = items.filter((item) => item.enabled)
+  const current = form.category.trim()
+  const options = enabled.map((item) => ({ label: item.name, value: item.name }))
+  if (current && !options.some((item) => item.value === current)) {
+    const known = items.find((item) => item.name === current)
+    options.unshift({
+      label: known ? `${known.name}（停用）` : current,
+      value: current,
+    })
+  }
+  if (!options.length) options.push({ label: current || '笔记', value: current || '笔记' })
+  return options
 })
 
 const svgCatalogQuery = useQuery({
@@ -109,6 +142,10 @@ function restoreLocalDraft() {
   form.bodyMarkdown = draft.bodyMarkdown
   form.category = draft.category
   form.tags = draft.tags
+  form.contentType = draft.contentType ?? form.contentType
+  form.featured = draft.featured ?? form.featured
+  form.source = draft.source ?? form.source
+  form.sourceUrls = draft.sourceUrls?.length ? [...draft.sourceUrls] : ['']
   pendingDraft.value = null
   notice.value = '已恢复本地草稿'
   setTimeout(() => {
@@ -128,6 +165,10 @@ watch(
     form.category = post.category
     form.tags = post.tags.join(', ')
     form.status = post.status
+    form.contentType = post.contentType
+    form.featured = post.featured
+    form.source = post.source
+    form.sourceUrls = post.sourceUrls.length ? [...post.sourceUrls] : ['']
     notice.value = ''
     const draft = readLocalDraft()
     if (draft && draft.bodyMarkdown !== post.bodyMarkdown) {
@@ -154,6 +195,10 @@ watch(
     form.category = '笔记'
     form.tags = ''
     form.status = route.query.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT'
+    form.contentType = 'DEEP_DIVE'
+    form.featured = false
+    form.source = 'MANUAL'
+    form.sourceUrls = ['']
     notice.value = ''
     error.value = ''
     const draft = readLocalDraft()
@@ -166,7 +211,18 @@ watch(
 )
 
 watch(
-  () => [form.title, form.slug, form.summary, form.bodyMarkdown, form.category, form.tags],
+  () => [
+    form.title,
+    form.slug,
+    form.summary,
+    form.bodyMarkdown,
+    form.category,
+    form.tags,
+    form.contentType,
+    form.featured,
+    form.source,
+    form.sourceUrls,
+  ],
   () => {
     if (suppressDraftSave.value) return
     if (draftTimer) clearTimeout(draftTimer)
@@ -179,6 +235,10 @@ watch(
           bodyMarkdown: form.bodyMarkdown,
           category: form.category,
           tags: form.tags,
+          contentType: form.contentType,
+          featured: form.featured,
+          source: form.source,
+          sourceUrls: [...form.sourceUrls],
           savedAt: new Date().toISOString(),
         }
         localStorage.setItem(draftStorageKey.value, JSON.stringify(snapshot))
@@ -187,6 +247,7 @@ watch(
       }
     }, 600)
   },
+  { deep: true },
 )
 
 onUnmounted(() => {
@@ -199,9 +260,43 @@ const previewSegments = computed(() =>
 const tocItems = computed(() => extractMarkdownToc(form.bodyMarkdown))
 const charCount = computed(() => form.bodyMarkdown.replace(/\s+/g, '').length)
 
+watch(
+  () => categoriesQuery.data.value,
+  (categories) => {
+    if (!categories?.length || editing.value) return
+    const enabled = categories.filter((item) => item.enabled)
+    if (!enabled.length) return
+    if (!enabled.some((item) => item.name === form.category)) {
+      form.category = enabled[0]?.name ?? form.category
+    }
+  },
+)
+
+function addSourceUrl() {
+  form.sourceUrls = [...form.sourceUrls, '']
+}
+
+function removeSourceUrl(index: number) {
+  const next = form.sourceUrls.filter((_, current) => current !== index)
+  form.sourceUrls = next.length ? next : ['']
+}
+
 function payload(status: Post['status']): PostInput {
   const title = form.title.trim() || '未命名文章'
   const slug = form.slug.trim() || suggestSlug(title) || `note-${Date.now().toString(36)}`
+  const sourceUrls = normalizeSourceUrls(form.sourceUrls)
+  const invalid = invalidSourceUrls(sourceUrls)
+  if (invalid.length) {
+    throw new Error(`来源链接必须是 http/https URL：${invalid.join('、')}`)
+  }
+  if (status === 'PUBLISHED') {
+    const missing: string[] = []
+    if (!form.title.trim()) missing.push('标题')
+    if (!form.summary.trim()) missing.push('摘要')
+    if (!form.bodyMarkdown.trim()) missing.push('正文')
+    if (!form.category.trim()) missing.push('分类')
+    if (missing.length) throw new Error(`发布失败，以下字段不能为空：${missing.join('、')}`)
+  }
   form.slug = slug
   form.title = title
   return {
@@ -212,19 +307,18 @@ function payload(status: Post['status']): PostInput {
     category: form.category.trim() || '笔记',
     tags: parseTags(form.tags),
     status,
+    source: form.source,
+    sourceUrls,
+    contentType: form.contentType,
+    featured: form.featured,
   }
 }
 
 const save = useMutation({
   mutationFn: async (status: Post['status']) => {
     const body = payload(status)
-    if (editing.value) {
-      return api<Post>(`/api/v1/admin/posts/${String(route.params.id)}`, {
-        method: 'PUT',
-        body: JSON.stringify(body),
-      })
-    }
-    return api<Post>('/api/v1/admin/posts', { method: 'POST', body: JSON.stringify(body) })
+    if (editing.value) return updateAdminPost(Number(route.params.id), body)
+    return createAdminPost(body)
   },
   onSuccess: async (post, status) => {
     form.status = status
@@ -376,8 +470,59 @@ async function generateSummaryAndTags() {
     </label>
     <label class="flex flex-col gap-1.5 text-sm font-medium">
       分类
-      <v-input v-model="form.category" placeholder="分类" />
+      <form-select
+        v-model="form.category"
+        aria-label="文章分类"
+        :options="categoryOptions"
+        :disabled="categoriesQuery.isPending.value"
+      />
+      <span v-if="categoriesQuery.isError.value" class="text-destructive font-normal">
+        分类字典加载失败，请先在「文章分类」中维护启用分类。
+      </span>
     </label>
+    <label class="flex flex-col gap-1.5 text-sm font-medium">
+      内容类型
+      <form-select
+        v-model="form.contentType"
+        aria-label="内容类型"
+        :options="[
+          { label: '深度稿', value: 'DEEP_DIVE' },
+          { label: 'AI 快讯', value: 'AI_BRIEF' },
+          { label: '周报', value: 'WEEKLY_DIGEST' },
+        ]"
+      />
+    </label>
+    <label class="flex flex-col gap-1.5 text-sm font-medium">
+      来源
+      <form-select
+        v-model="form.source"
+        aria-label="文章来源"
+        :options="[
+          { label: '人工', value: 'MANUAL' },
+          { label: 'AI', value: 'AI' },
+        ]"
+      />
+    </label>
+    <label class="flex items-center justify-between gap-3 text-sm font-medium">
+      精选
+      <v-switch v-model="form.featured" label="在列表和站点中标记为精选" />
+    </label>
+    <div class="flex flex-col gap-1.5 text-sm font-medium">
+      来源链接
+      <div v-for="(_, index) in form.sourceUrls" :key="index" class="flex items-center gap-2">
+        <v-input
+          v-model="form.sourceUrls[index]"
+          class="flex-1"
+          placeholder="https://"
+          :aria-label="`来源链接 ${index + 1}`"
+        />
+        <v-button variant="ghost" size="sm" type="button" @click="removeSourceUrl(index)"
+          >移除</v-button
+        >
+      </div>
+      <v-button variant="outline" size="sm" type="button" @click="addSourceUrl">添加链接</v-button>
+      <span class="text-muted-foreground font-normal">仅支持 http 或 https 地址，最多 20 条。</span>
+    </div>
     <label class="flex flex-col gap-1.5 text-sm font-medium">
       摘要
       <v-input v-model="form.summary" placeholder="摘要" />

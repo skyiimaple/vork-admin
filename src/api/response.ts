@@ -8,7 +8,8 @@ export function unwrap<T>(value: Envelope<T>): T {
   return value.data
 }
 
-// Existing views search, filter and compute summaries across the complete collection.
+// Users, roles, permissions and menus still search across the complete collection.
+// Article lists use server-side pagination and must not collect every page.
 export async function collectPages<T>(
   request: (pageIndex: number, pageSize: number) => Promise<Page<T>>,
 ): Promise<T[]> {
