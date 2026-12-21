@@ -59,4 +59,5 @@ it('adds missing cms routes when api menus omit them', () => {
   expect(routes).toContain('/categories')
   expect(routes).toContain('/publish-tokens')
   expect(routes).toContain('/article-audit-logs')
+  expect(routes).toContain('/files')
 })

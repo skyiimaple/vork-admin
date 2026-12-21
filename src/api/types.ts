@@ -145,6 +145,49 @@ export interface AuditLogQuery {
   postId?: number
 }
 
+export type FileVisibility = 'PUBLIC' | 'HIDDEN'
+
+export interface FileObject {
+  id: number
+  name: string
+  relativePath: string | null
+  mimeType: string
+  extension: string
+  sizeBytes: number
+  visibility: FileVisibility
+  folder: string | null
+  createdAt: string | null
+  updatedAt: string | null
+  contentPath: string
+  libraryPath: string | null
+  storedName?: string
+  checksumSha256?: string
+}
+
+export interface FileGroup {
+  folder: string
+  count: number
+}
+
+export interface FileListQuery {
+  pageIndex?: number
+  pageSize?: number
+  folder?: string
+  q?: string
+  visibility?: FileVisibility
+}
+
+export interface FileWriteInput {
+  name?: string
+  folder?: string | null
+  relativePath?: string | null
+  visibility?: FileVisibility
+}
+
+export interface FileUploadInput extends FileWriteInput {
+  file: File
+}
+
 export interface RoleRecord {
   id: number
   name: string

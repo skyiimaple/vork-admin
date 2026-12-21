@@ -15,6 +15,7 @@ export const navIcons: Record<string, string> = {
   folder: 'folder',
   key: 'key',
   'clipboard-list': 'clipboard-list',
+  files: 'folder',
 }
 
 export function resolveNavIcon(icon: string | null | undefined): string {
@@ -126,13 +127,34 @@ export const fallbackNav: MenuNode[] = [
     ],
   },
   {
+    id: 18,
+    title: '博客管理',
+    route: null,
+    type: 'DIRECTORY',
+    icon: null,
+    permissionCode: null,
+    sortOrder: 3,
+    children: [
+      {
+        id: 19,
+        title: '文件库',
+        route: '/files',
+        type: 'MENU',
+        icon: 'folder',
+        permissionCode: 'file:list',
+        sortOrder: 1,
+        children: [],
+      },
+    ],
+  },
+  {
     id: 6,
     title: '系统',
     route: null,
     type: 'DIRECTORY',
     icon: null,
     permissionCode: null,
-    sortOrder: 3,
+    sortOrder: 4,
     children: [
       {
         id: 7,
