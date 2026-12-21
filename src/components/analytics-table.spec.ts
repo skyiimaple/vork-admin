@@ -36,6 +36,8 @@ it('hides analytics navigation without analytics:read', () => {
   expect(routes((code) => code === 'article:write')).toContain('/categories')
   expect(routes((code) => code === 'article:token')).toContain('/publish-tokens')
   expect(routes((code) => code === 'article:list')).toContain('/article-audit-logs')
+  expect(routes(() => false)).not.toContain('/files')
+  expect(routes((code) => code === 'file:list')).toContain('/files')
 })
 it('formats anonymous region fallbacks and Shanghai dates', () => {
   expect(regionLabel({ country: null, region: '', city: null })).toBe('未知地区')

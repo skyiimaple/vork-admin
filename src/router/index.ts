@@ -81,6 +81,16 @@ export const router = createRouter({
           meta: { title: '文章审计', group: 'content', permission: 'article:list' },
         },
         {
+          path: 'files',
+          component: () => import('@/views/files.vue'),
+          meta: { title: '文件库', group: 'blog', permission: 'file:list' },
+        },
+        {
+          path: 'files/:id',
+          component: () => import('@/views/file-preview.vue'),
+          meta: { title: '文件预览', group: 'blog', permission: 'file:list' },
+        },
+        {
           path: 'ai-gateway',
           component: () => import('@/views/ai-gateway.vue'),
           meta: { title: 'AI 平台中心', group: 'system', permission: 'ai:manage' },
