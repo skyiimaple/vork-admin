@@ -1,7 +1,17 @@
-import type { MediaSvgDetail, MediaSvgSummary } from '@telosia/vork-sdk'
 import { api } from './client'
 
-export type { MediaSvgDetail, MediaSvgSummary }
+export interface MediaSvgSummary {
+  id: number
+  code: string
+  title: string
+  category: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MediaSvgDetail extends MediaSvgSummary {
+  sanitizedSvg: string
+}
 
 export function listAdminSvgs(category?: string) {
   const qs = category ? `?category=${encodeURIComponent(category)}` : ''

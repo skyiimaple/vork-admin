@@ -412,18 +412,19 @@ async function removeTokenItem(token: AiAccessTokenRecord) {
   }
 }
 
-const sdkSnippet = `import { createVorkClient } from '@telosia/vork-sdk'
+const sdkSnippet = `import axios from 'axios'
 
-const vork = createVorkClient({
-  baseUrl: '${typeof window !== 'undefined' ? window.location.origin : 'https://api.example.com'}/api/v1',
-  getToken: () => process.env.VORK_AI_TOKEN, // vk_live_...
-})
-
-const res = await vork.ai.invoke({
-  platformCode: 'openai',
-  accountCode: 'main',
-  messages: [{ role: 'user', content: '你好，请用一句话介绍 Vork' }],
-})`
+const { data } = await axios.post(
+  '${typeof window !== 'undefined' ? window.location.origin : 'https://api.example.com'}/api/v1/ai/invoke',
+  {
+    platformCode: 'openai',
+    accountCode: 'main',
+    messages: [{ role: 'user', content: '你好，请用一句话介绍 Vork' }],
+  },
+  {
+    headers: { Authorization: \`Bearer \${process.env.VORK_AI_TOKEN}\` }, // vk_live_...
+  },
+)`
 
 // --- Playground ---
 const playground = reactive({
@@ -911,7 +912,7 @@ async function copyText(value: string, label: string) {
         <v-code-block
           :code="sdkSnippet"
           language="ts"
-          title="Node / 第三方应用调用示例 (@telosia/vork-sdk)"
+          title="Node / 第三方应用调用示例 (HTTP / axios)"
         />
       </section>
     </template>

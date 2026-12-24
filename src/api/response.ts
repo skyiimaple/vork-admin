@@ -1,7 +1,18 @@
-import type { ApiResponse, PageData } from '@telosia/vork-sdk'
+export interface Envelope<T> {
+  success: boolean
+  message: string
+  msgType: 'text'
+  code: number
+  data: T
+  timestamp: string
+}
 
-export type Envelope<T> = ApiResponse<T>
-export type Page<T> = PageData<T>
+export interface Page<T> {
+  list: T[]
+  pageIndex: number
+  pageSize: number
+  total: number
+}
 
 export function unwrap<T>(value: Envelope<T>): T {
   if (value.success !== true) throw new Error(value.message || '请求失败')

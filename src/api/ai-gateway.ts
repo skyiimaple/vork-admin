@@ -1,8 +1,68 @@
-import { createVorkClient } from '@telosia/vork-sdk'
-import type { AiProtocol } from '@telosia/vork-sdk'
 import { api, apiBase, readToken } from './client'
+import type { MediaSvgDetail, MediaSvgSummary } from './media-svgs'
 
-export type { AiProtocol }
+export type AiProtocol = 'openai_compatible' | 'anthropic' | 'gemini'
+
+export interface AiChatMessage {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+}
+
+export interface AiUsage {
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+}
+
+export interface AiQuotaWarning {
+  usedTokens: number
+  dailyLimit: number
+  percent: number
+}
+
+export interface AiInvokeRequest {
+  platformCode: string
+  accountCode?: string
+  model?: string
+  systemPrompt?: string
+  messages: AiChatMessage[]
+  temperature?: number
+  maxTokens?: number
+  responseFormat?: 'text' | 'json'
+  callerApp?: string
+}
+
+export interface AiInvokeResponse {
+  content: string
+  platformCode: string
+  accountCode: string
+  model: string
+  usage: AiUsage
+  latencyMs: number
+  quotaWarning?: AiQuotaWarning
+}
+
+export type AiStreamEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'usage'; usage: AiUsage }
+  | { type: 'done'; model: string; latencyMs: number; quotaWarning?: AiQuotaWarning }
+  | { type: 'error'; message: string }
+
+export interface AiCatalogAccount {
+  accountCode: string
+  displayName: string
+  defaultModel: string | null
+  priority: number
+}
+
+export interface AiCatalogPlatform {
+  code: string
+  name: string
+  protocol: AiProtocol
+  defaultModel: string
+  models: string[]
+  accounts: AiCatalogAccount[]
+}
 
 export interface AiPlatformRecord {
   id: number
@@ -170,13 +230,86 @@ export const AI_PLATFORM_PRESETS: readonly AiPlatformPreset[] = [
   },
 ]
 
-export function createAdminVorkClient() {
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://127.0.0.1:3000'
-  const base = apiBase() || origin
-  return createVorkClient({
-    baseUrl: `${base}/api/v1`,
-    getToken: readToken,
+async function* streamAi(
+  req: AiInvokeRequest,
+  signal?: AbortSignal,
+): AsyncGenerator<AiStreamEvent> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'text/event-stream',
+  }
+  const token = readToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const response = await fetch(`${apiBase()}/api/v1/ai/stream`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(req),
+    signal,
   })
+  if (!response.ok || !response.body) {
+    const errBody = (await response.json().catch(() => null)) as { message?: string } | null
+    throw new Error(errBody?.message || `AI 流式请求失败 (${response.status})`)
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const chunks = buffer.split(/\r?\n\r?\n/)
+      buffer = chunks.pop() ?? ''
+      for (const chunk of chunks) {
+        const lines = chunk.split(/\r?\n/)
+        const dataLines = lines
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trim())
+        if (!dataLines.length) continue
+        const raw = dataLines.join('\n')
+        if (raw === '[DONE]') return
+        let parsed: AiStreamEvent
+        try {
+          parsed = JSON.parse(raw) as AiStreamEvent
+        } catch {
+          continue
+        }
+        if (parsed.type === 'error') throw new Error(parsed.message || 'AI 流式响应错误')
+        yield parsed
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+export function createAdminVorkClient() {
+  return {
+    media: {
+      listSvgs(category?: string) {
+        const qs = category ? `?category=${encodeURIComponent(category)}` : ''
+        return api<MediaSvgSummary[]>(`/api/v1/media/svgs${qs}`)
+      },
+      getSvg(code: string) {
+        return api<MediaSvgDetail>(`/api/v1/media/svgs/${encodeURIComponent(code)}`)
+      },
+    },
+    ai: {
+      catalog() {
+        return api<AiCatalogPlatform[]>('/api/v1/ai/catalog')
+      },
+      invoke(req: AiInvokeRequest) {
+        return api<AiInvokeResponse>('/api/v1/ai/invoke', {
+          method: 'POST',
+          body: JSON.stringify(req),
+        })
+      },
+      stream: streamAi,
+    },
+  }
 }
 
 export function listPlatforms() {
