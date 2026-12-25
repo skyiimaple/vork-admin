@@ -164,8 +164,7 @@ export async function apiBlob(
     )
   }
 
-  const blob =
-    response.data instanceof Blob ? response.data : new Blob([response.data as BlobPart])
+  const blob = response.data instanceof Blob ? response.data : new Blob([response.data as BlobPart])
   const disposition = readHeader(response.headers as Record<string, unknown>, 'content-disposition')
   const utfName = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
   const asciiName = /filename="([^"]+)"/i.exec(disposition)?.[1]

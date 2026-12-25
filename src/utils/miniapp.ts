@@ -1,0 +1,222 @@
+import type {
+  MiniappCatalog,
+  MiniappHomeConfig,
+  MiniappPetKind,
+  MiniappSkinConfig,
+  MiniappSkinId,
+  MiniappSkinSchedule,
+} from '@/api/miniapp'
+
+export const LOCKED_SKIN_PETS: Partial<Record<MiniappSkinId, MiniappPetKind>> = {
+  'winter-snow': 'snowman',
+}
+
+export function getLockedPetForSkin(
+  skinId: MiniappSkinId,
+  catalog?: MiniappCatalog,
+): MiniappPetKind | null {
+  const fromCatalog = catalog?.skins.find((s) => s.id === skinId)
+  if (fromCatalog && fromCatalog.lockedPet !== undefined) {
+    return fromCatalog.lockedPet
+  }
+  return LOCKED_SKIN_PETS[skinId] ?? null
+}
+
+export function enforceLockedSkinPets(
+  config: MiniappHomeConfig,
+  catalog?: MiniappCatalog,
+): MiniappHomeConfig {
+  return {
+    ...config,
+    skins: config.skins.map((skin) => {
+      const locked = getLockedPetForSkin(skin.id, catalog)
+      const pet: MiniappPetKind = locked ?? skin.pet
+      return {
+        ...skin,
+        pet,
+        petYearOverride: pet === 'zodiac' ? skin.petYearOverride : null,
+      }
+    }),
+  }
+}
+
+export interface ZodiacOption {
+  id: string
+  label: string
+  sampleYear: number
+}
+
+export const ZODIAC_OPTIONS: ZodiacOption[] = [
+  { id: 'rat', label: '鼠', sampleYear: 2020 },
+  { id: 'ox', label: '牛', sampleYear: 2021 },
+  { id: 'tiger', label: '虎', sampleYear: 2022 },
+  { id: 'rabbit', label: '兔', sampleYear: 2023 },
+  { id: 'dragon', label: '龙', sampleYear: 2024 },
+  { id: 'snake', label: '蛇', sampleYear: 2025 },
+  { id: 'horse', label: '马', sampleYear: 2026 },
+  { id: 'goat', label: '羊', sampleYear: 2027 },
+  { id: 'monkey', label: '猴', sampleYear: 2028 },
+  { id: 'rooster', label: '鸡', sampleYear: 2029 },
+  { id: 'dog', label: '狗', sampleYear: 2030 },
+  { id: 'pig', label: '猪', sampleYear: 2031 },
+]
+
+export function getZodiacForYear(year: number): ZodiacOption {
+  const index = (((year - 4) % 12) + 12) % 12
+  return ZODIAC_OPTIONS[index] ?? ZODIAC_OPTIONS[0]!
+}
+
+export function getShanghaiToday(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now)
+  const year = parts.find((p) => p.type === 'year')?.value ?? '1970'
+  const month = parts.find((p) => p.type === 'month')?.value ?? '01'
+  const day = parts.find((p) => p.type === 'day')?.value ?? '01'
+  return `${year}-${month}-${day}`
+}
+
+export function isValidMonthDay(mmdd: string): boolean {
+  const match = /^(\d{2})-(\d{2})$/.exec(mmdd.trim())
+  if (!match) return false
+  const month = Number(match[1])
+  const day = Number(match[2])
+  if (month < 1 || month > 12 || day < 1) return false
+  return day <= new Date(Date.UTC(2024, month, 0)).getUTCDate()
+}
+
+export function isValidYmd(ymd: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd.trim())
+  if (!match) return false
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  if (month < 1 || month > 12 || day < 1) return false
+  return day <= new Date(Date.UTC(year, month, 0)).getUTCDate()
+}
+
+export function isDateInMiniappSchedule(
+  schedule: MiniappSkinSchedule | null,
+  ymd: string,
+): boolean {
+  if (!schedule) return false
+  if (schedule.mode === 'annual') {
+    const mmdd = ymd.slice(5, 10)
+    if (schedule.start <= schedule.end) {
+      return mmdd >= schedule.start && mmdd <= schedule.end
+    }
+    return mmdd >= schedule.start || mmdd <= schedule.end
+  }
+  return ymd >= schedule.start && ymd <= schedule.end
+}
+
+export function resolvePreviewSkin(
+  config: MiniappHomeConfig,
+  ymd: string,
+): {
+  id: MiniappSkinId
+  reason: 'forced' | 'schedule' | 'default'
+  skin: MiniappSkinConfig | null
+} {
+  const byId = new Map(config.skins.map((s) => [s.id, s]))
+  if (config.forceSkin && byId.has(config.forceSkin)) {
+    return { id: config.forceSkin, reason: 'forced', skin: byId.get(config.forceSkin) ?? null }
+  }
+  const matched = config.skins.find((s) => isDateInMiniappSchedule(s.schedule, ymd))
+  if (matched) {
+    return { id: matched.id, reason: 'schedule', skin: matched }
+  }
+  const fallback = byId.get(config.defaultSkin) ?? config.skins[0] ?? null
+  return { id: fallback?.id ?? 'default', reason: 'default', skin: fallback }
+}
+
+export function cloneMiniappConfig(config: MiniappHomeConfig): MiniappHomeConfig {
+  return {
+    defaultSkin: config.defaultSkin,
+    forceSkin: config.forceSkin,
+    skins: config.skins.map((skin) => ({
+      ...skin,
+      schedule: skin.schedule ? { ...skin.schedule } : null,
+      cards: [...skin.cards],
+      easterEgg: skin.easterEgg ? { ...skin.easterEgg } : null,
+    })),
+  }
+}
+
+export function toggleCardInList(cards: string[], cardId: string): string[] {
+  if (cards.includes(cardId)) return cards.filter((id) => id !== cardId)
+  return [...cards, cardId]
+}
+
+export function moveCardInList(cards: string[], cardId: string, direction: -1 | 1): string[] {
+  const idx = cards.indexOf(cardId)
+  if (idx < 0) return [...cards]
+  const target = idx + direction
+  if (target < 0 || target >= cards.length) return [...cards]
+  const next = [...cards]
+  const [item] = next.splice(idx, 1)
+  next.splice(target, 0, item!)
+  return next
+}
+
+export function validateMiniappDraft(
+  config: MiniappHomeConfig,
+  catalog?: MiniappCatalog,
+): string | null {
+  if (!config.skins.length) return '至少需要保留一套皮肤配置'
+  const ids = new Set(config.skins.map((s) => s.id))
+  if (!ids.has(config.defaultSkin)) return '默认皮肤不存在于皮肤列表中'
+  if (config.forceSkin && !ids.has(config.forceSkin)) return '强制覆盖皮肤不存在于皮肤列表中'
+  for (const skin of config.skins) {
+    const label = skin.id === 'winter-snow' ? '限时冰雪皮肤' : '默认皮肤'
+    const lockedPet = getLockedPetForSkin(skin.id, catalog)
+    if (lockedPet && skin.pet !== lockedPet) {
+      const petName = lockedPet === 'snowman' ? '圣诞雪人' : '当年生肖（按公历）'
+      return `${label}已锁定宠物类型为「${petName}」，不可修改`
+    }
+    if (skin.schedule) {
+      if (skin.schedule.mode === 'annual') {
+        if (!isValidMonthDay(skin.schedule.start) || !isValidMonthDay(skin.schedule.end)) {
+          return `${label}的每年循环日期格式须为有效的 MM-DD`
+        }
+      } else {
+        if (!isValidYmd(skin.schedule.start) || !isValidYmd(skin.schedule.end)) {
+          return `${label}的固定区间日期格式须为有效的 YYYY-MM-DD`
+        }
+        if (skin.schedule.start > skin.schedule.end) {
+          return `${label}的固定区间结束日期不能早于开始日期`
+        }
+      }
+    }
+    if (
+      skin.petYearOverride !== null &&
+      (!Number.isInteger(skin.petYearOverride) ||
+        skin.petYearOverride < 1900 ||
+        skin.petYearOverride > 2100)
+    ) {
+      return `${label}的测试年份覆盖须在 1900–2100 之间`
+    }
+    if (skin.easterEgg) {
+      if (!skin.easterEgg.id.trim()) return `${label}的彩蛋 ID 不能为空`
+      if (!skin.easterEgg.unlockCard.trim()) return `${label}的彩蛋解锁卡片不能为空`
+      if (
+        !Number.isInteger(skin.easterEgg.triggerTaps) ||
+        skin.easterEgg.triggerTaps < 1 ||
+        skin.easterEgg.triggerTaps > 20
+      ) {
+        return `${label}的连点触发次数须在 1–20 之间`
+      }
+      if (
+        !Number.isInteger(skin.easterEgg.windowMs) ||
+        skin.easterEgg.windowMs < 600 ||
+        skin.easterEgg.windowMs > 10000
+      ) {
+        return `${label}的连点有效间隔须在 600–10000 毫秒之间`
+      }
+    }
+  }
+  return null
+}

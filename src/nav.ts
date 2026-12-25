@@ -15,6 +15,7 @@ export const navIcons: Record<string, string> = {
   folder: 'folder',
   key: 'key',
   'clipboard-list': 'clipboard-list',
+  smartphone: 'smartphone',
   files: 'folder',
 }
 
@@ -122,6 +123,16 @@ export const fallbackNav: MenuNode[] = [
         icon: 'clipboard-list',
         permissionCode: 'article:list',
         sortOrder: 5,
+        children: [],
+      },
+      {
+        id: 20,
+        title: '小程序配置',
+        route: '/miniapp-config',
+        type: 'MENU',
+        icon: 'smartphone',
+        permissionCode: 'miniapp:manage',
+        sortOrder: 6,
         children: [],
       },
     ],

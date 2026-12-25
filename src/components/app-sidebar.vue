@@ -37,6 +37,7 @@ const groups = computed<SidebarGroup[]>(() => {
     '/users',
     '/articles',
     '/media-svgs',
+    '/miniapp-config',
     '/categories',
     '/publish-tokens',
     '/article-audit-logs',

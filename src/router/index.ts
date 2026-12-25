@@ -62,6 +62,11 @@ export const router = createRouter({
           meta: { title: 'SVG 动图库', group: 'content', permission: 'media:manage' },
         },
         {
+          path: 'miniapp-config',
+          component: () => import('@/views/miniapp-config.vue'),
+          meta: { title: '小程序配置', group: 'content', permission: 'miniapp:manage' },
+        },
+        {
           path: 'categories',
           component: () => import('@/views/categories.vue'),
           meta: {
