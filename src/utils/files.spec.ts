@@ -30,7 +30,9 @@ it('classifies preview kinds and formats library metadata', () => {
 it('rejects unsupported, empty and oversized uploads before calling the API', () => {
   expect(validateUploadFile(new File(['hello'], 'note.txt', { type: 'text/plain' }))).toBeNull()
   expect(validateUploadFile(new File(['<template/>'], 'demo.vue'))).toBeNull()
-  expect(validateUploadFile(new File([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], 'clip.webm'))).toBeNull()
+  expect(
+    validateUploadFile(new File([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], 'clip.webm')),
+  ).toBeNull()
   expect(validateUploadFile(new File([new Uint8Array([0, 0, 0, 0x18])], 'clip.mp4'))).toBeNull()
   expect(validateUploadFile(new File(['MZ'], 'evil.exe'))).toBe('不支持的文件类型: exe')
   expect(validateUploadFile(new File([], 'empty.md'))).toBe('不能上传空文件')

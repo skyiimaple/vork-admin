@@ -186,7 +186,8 @@ const activeSkinLockedPetLabel = computed(() => {
 })
 
 const activeSkinDefaultEgg = computed(
-  () => detail.value?.defaultConfig.skins.find((s) => s.id === activeSkin.value?.id)?.easterEgg ?? null,
+  () =>
+    detail.value?.defaultConfig.skins.find((s) => s.id === activeSkin.value?.id)?.easterEgg ?? null,
 )
 
 const scheduleOverlaps = computed(() =>

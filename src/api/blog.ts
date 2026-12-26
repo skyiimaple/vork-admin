@@ -38,8 +38,7 @@ export function normalizePostSummary(raw: Partial<PostSummary> & { id: number })
     authorName: raw.authorName ?? '',
     source: raw.source === 'AI' ? 'AI' : 'MANUAL',
     sourceUrls: asStringArray(raw.sourceUrls),
-    contentType:
-      raw.contentType === 'WEEKLY_DIGEST' ? 'WEEKLY_DIGEST' : 'DEEP_DIVE',
+    contentType: raw.contentType === 'WEEKLY_DIGEST' ? 'WEEKLY_DIGEST' : 'DEEP_DIVE',
     featured: Boolean(raw.featured),
     viewCount: Number(raw.viewCount) || 0,
     likeCount: Number(raw.likeCount) || 0,

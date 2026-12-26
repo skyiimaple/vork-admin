@@ -74,7 +74,9 @@ const saveProfile = useMutation({
             .filter(Boolean),
         }))
         .filter((c) => c.title),
-      engineeringTimeline: form.engineeringTimeline.filter((t) => t.period.trim() && t.title.trim()),
+      engineeringTimeline: form.engineeringTimeline.filter(
+        (t) => t.period.trim() && t.title.trim(),
+      ),
     }
     return updateAdminProfile(payload)
   },

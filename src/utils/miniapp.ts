@@ -212,7 +212,9 @@ export function isDateInMiniappSchedule(
   return ymd >= schedule.start && ymd <= schedule.end
 }
 
-function splitAnnualSlices(schedule: Extract<MiniappSkinSchedule, { mode: 'annual' }>): [string, string][] {
+function splitAnnualSlices(
+  schedule: Extract<MiniappSkinSchedule, { mode: 'annual' }>,
+): [string, string][] {
   if (schedule.start <= schedule.end) {
     return [[schedule.start, schedule.end]]
   }

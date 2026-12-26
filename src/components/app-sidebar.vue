@@ -33,12 +33,7 @@ const groups = computed<SidebarGroup[]>(() => {
     group.children.map((item) => ({ ...item, sourceGroup: group.title })),
   )
   const workspaceRoutes = new Set(['/dashboard', '/analytics', '/chats'])
-  const businessRoutes = new Set([
-    '/publish-tokens',
-    '/media-svgs',
-    '/miniapp-config',
-    '/users',
-  ])
+  const businessRoutes = new Set(['/publish-tokens', '/media-svgs', '/miniapp-config', '/users'])
   const blogRoutes = new Set([
     '/articles',
     '/categories',
