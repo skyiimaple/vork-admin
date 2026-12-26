@@ -31,6 +31,7 @@ interface DraftSnapshot {
   category: string
   tags: string
   contentType?: PostContentType
+  publishedAt?: string
   featured?: boolean
   source?: PostSource
   sourceUrls?: string[]
@@ -67,6 +68,7 @@ const form = reactive({
   tags: '',
   status: 'DRAFT' as Post['status'],
   contentType: 'DEEP_DIVE' as PostContentType,
+  publishedAt: '',
   featured: false,
   source: 'MANUAL' as PostSource,
   sourceUrls: [''] as string[],
@@ -132,6 +134,30 @@ function clearLocalDraft() {
   pendingDraft.value = null
 }
 
+function toLocalDateTimeInput(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (!Number.isFinite(date.getTime())) return ''
+  const parts = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date)
+  return parts.replace(' ', 'T').slice(0, 16)
+}
+
+function fromLocalDateTimeInput(val: string): string | null {
+  const trimmed = val.trim()
+  if (!trimmed) return null
+  const normalized = trimmed.length === 16 ? `${trimmed}:00+08:00` : trimmed
+  const d = new Date(normalized)
+  return Number.isFinite(d.getTime()) ? d.toISOString() : null
+}
+
 function restoreLocalDraft() {
   const draft = pendingDraft.value
   if (!draft) return
@@ -165,7 +191,8 @@ watch(
     form.category = post.category
     form.tags = post.tags.join(', ')
     form.status = post.status
-    form.contentType = post.contentType
+    form.contentType = post.contentType === 'WEEKLY_DIGEST' ? 'WEEKLY_DIGEST' : 'DEEP_DIVE'
+    form.publishedAt = toLocalDateTimeInput(post.publishedAt)
     form.featured = post.featured
     form.source = post.source
     form.sourceUrls = post.sourceUrls.length ? [...post.sourceUrls] : ['']
@@ -196,6 +223,7 @@ watch(
     form.tags = ''
     form.status = route.query.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT'
     form.contentType = 'DEEP_DIVE'
+    form.publishedAt = ''
     form.featured = false
     form.source = 'MANUAL'
     form.sourceUrls = ['']
@@ -310,6 +338,7 @@ function payload(status: Post['status']): PostInput {
     source: form.source,
     sourceUrls,
     contentType: form.contentType,
+    publishedAt: fromLocalDateTimeInput(form.publishedAt),
     featured: form.featured,
   }
 }
@@ -435,6 +464,16 @@ async function generateSummaryAndTags() {
       <v-button variant="ghost" size="sm" type="button" @click="showMeta = true">
         文章信息
       </v-button>
+      <form-select
+        v-model="form.contentType"
+        size="sm"
+        class="w-32"
+        aria-label="内容类型"
+        :options="[
+          { label: '深度文章', value: 'DEEP_DIVE' },
+          { label: '每周汇总', value: 'WEEKLY_DIGEST' },
+        ]"
+      />
       <v-button
         variant="outline"
         size="sm"
@@ -486,10 +525,17 @@ async function generateSummaryAndTags() {
         v-model="form.contentType"
         aria-label="内容类型"
         :options="[
-          { label: '深度稿', value: 'DEEP_DIVE' },
-          { label: 'AI 快讯', value: 'AI_BRIEF' },
-          { label: '周报', value: 'WEEKLY_DIGEST' },
+          { label: '深度文章', value: 'DEEP_DIVE' },
+          { label: '每周汇总', value: 'WEEKLY_DIGEST' },
         ]"
+      />
+    </label>
+    <label class="flex flex-col gap-1.5 text-sm font-medium">
+      发布时间（北京时间）
+      <input
+        v-model="form.publishedAt"
+        type="datetime-local"
+        class="border-input bg-background rounded-md border px-3 py-1.5 text-sm"
       />
     </label>
     <label class="flex flex-col gap-1.5 text-sm font-medium">

@@ -1,9 +1,9 @@
 import type { ArticleScope, PostContentType, PostSource, PostStatus } from '@/api/types'
 
 export const CONTENT_TYPE_LABELS: Record<PostContentType, string> = {
-  DEEP_DIVE: '深度稿',
-  AI_BRIEF: 'AI 快讯',
-  WEEKLY_DIGEST: '周报',
+  DEEP_DIVE: '深度文章',
+  AI_BRIEF: '深度文章',
+  WEEKLY_DIGEST: '每周汇总',
 }
 
 export const SOURCE_LABELS: Record<PostSource, string> = {
@@ -66,9 +66,7 @@ export function toQuery(query?: Record<string, unknown> | object): string {
 }
 
 export function contentTypeLabel(value: string | null | undefined): string {
-  if (value === 'AI_BRIEF' || value === 'WEEKLY_DIGEST' || value === 'DEEP_DIVE') {
-    return CONTENT_TYPE_LABELS[value]
-  }
+  if (value === 'WEEKLY_DIGEST') return CONTENT_TYPE_LABELS.WEEKLY_DIGEST
   return CONTENT_TYPE_LABELS.DEEP_DIVE
 }
 

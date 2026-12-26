@@ -26,7 +26,8 @@ it('builds query strings and labels for cms filters', () => {
   expect(toQuery({ pageIndex: 1, q: '', featured: false, status: undefined })).toBe(
     '?pageIndex=1&featured=false',
   )
-  expect(contentTypeLabel('WEEKLY_DIGEST')).toBe('周报')
+  expect(contentTypeLabel('WEEKLY_DIGEST')).toBe('每周汇总')
+  expect(contentTypeLabel('AI_BRIEF')).toBe('深度文章')
   expect(sourceLabel('AI')).toBe('AI')
   expect(sourceLabel('MANUAL')).toBe('人工')
 })
@@ -59,5 +60,10 @@ it('adds missing cms routes when api menus omit them', () => {
   expect(routes).toContain('/categories')
   expect(routes).toContain('/publish-tokens')
   expect(routes).toContain('/article-audit-logs')
+  expect(routes).toContain('/blog-comments')
+  expect(routes).toContain('/blog-works')
+  expect(routes).toContain('/blog-bookmarks')
+  expect(routes).toContain('/blog-archives')
+  expect(routes).toContain('/blog-profile')
   expect(routes).toContain('/files')
 })

@@ -83,7 +83,44 @@ export const router = createRouter({
         {
           path: 'article-audit-logs',
           component: () => import('@/views/article-audit-logs.vue'),
-          meta: { title: '文章审计', group: 'content', permission: 'article:list' },
+          meta: { title: '文章审计', group: 'blog', permission: 'article:list' },
+        },
+        {
+          path: 'blog-comments',
+          component: () => import('@/views/blog-comments.vue'),
+          meta: { title: '评论管理', group: 'blog', permission: 'article:list' },
+        },
+        {
+          path: 'blog-works',
+          component: () => import('@/views/blog-works.vue'),
+          meta: {
+            title: '作品管理',
+            group: 'blog',
+            permissionAny: ['article:list', 'article:write'],
+          },
+        },
+        {
+          path: 'blog-bookmarks',
+          component: () => import('@/views/blog-bookmarks.vue'),
+          meta: {
+            title: '开源书签',
+            group: 'blog',
+            permissionAny: ['article:list', 'article:write'],
+          },
+        },
+        {
+          path: 'blog-archives',
+          component: () => import('@/views/blog-archives.vue'),
+          meta: { title: '时间归档', group: 'blog', permission: 'article:list' },
+        },
+        {
+          path: 'blog-profile',
+          component: () => import('@/views/blog-profile.vue'),
+          meta: {
+            title: '关于与名片',
+            group: 'blog',
+            permissionAny: ['article:list', 'article:write'],
+          },
         },
         {
           path: 'files',

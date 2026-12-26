@@ -9,6 +9,7 @@ import {
   getAdminPost,
   listAdminPosts,
   loadManagedCategories,
+  patchAdminPostMeta,
   postToInput,
   updateAdminPost,
 } from '@/api/blog'
@@ -95,6 +96,14 @@ const removePost = useMutation({
   },
 })
 
+const switchType = useMutation({
+  mutationFn: (input: { id: number; contentType: PostContentType }) =>
+    patchAdminPostMeta(input.id, { contentType: input.contentType }),
+  onSuccess: async () => {
+    await queryClient.invalidateQueries({ queryKey: ['posts'] })
+  },
+})
+
 const columns: ColumnDef<ListFeatures, PostSummary>[] = [
   {
     id: 'select',
@@ -155,6 +164,16 @@ const columns: ColumnDef<ListFeatures, PostSummary>[] = [
       }),
   },
   {
+    id: 'engagement',
+    header: '互动',
+    cell: ({ row }) =>
+      h(
+        'span',
+        { class: 'text-muted-foreground text-xs tabular-nums whitespace-nowrap' },
+        `阅 ${row.original.viewCount ?? 0} · 赞 ${row.original.likeCount ?? 0} · 评 ${row.original.commentCount ?? 0}`,
+      ),
+  },
+  {
     accessorKey: 'updatedAt',
     header: '更新时间',
     cell: ({ row }) =>
@@ -174,6 +193,19 @@ const columns: ColumnDef<ListFeatures, PostSummary>[] = [
                 .mutateAsync({
                   id: row.original.id,
                   status: row.original.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED',
+                })
+                .catch((reason) => {
+                  error.value = errorMessage(reason)
+                }),
+          },
+          {
+            label: row.original.contentType === 'WEEKLY_DIGEST' ? '设为深度文章' : '设为每周汇总',
+            onSelect: () =>
+              void switchType
+                .mutateAsync({
+                  id: row.original.id,
+                  contentType:
+                    row.original.contentType === 'WEEKLY_DIGEST' ? 'DEEP_DIVE' : 'WEEKLY_DIGEST',
                 })
                 .catch((reason) => {
                   error.value = errorMessage(reason)
@@ -283,7 +315,7 @@ const categoryOptions = computed(() => [
   </p>
   <list-frame
     title="文章"
-    description="按服务端分页管理草稿、AI 快讯与周报。"
+    description="按服务端分页管理深度文章与每周汇总。"
     fill-height
     :class="dense ? 'text-xs' : ''"
     @reset="resetFilters"
@@ -333,9 +365,8 @@ const categoryOptions = computed(() => [
         aria-label="内容类型"
         :options="[
           { label: '全部类型', value: 'ALL' },
-          { label: '深度稿', value: 'DEEP_DIVE' },
-          { label: 'AI 快讯', value: 'AI_BRIEF' },
-          { label: '周报', value: 'WEEKLY_DIGEST' },
+          { label: '深度文章', value: 'DEEP_DIVE' },
+          { label: '每周汇总', value: 'WEEKLY_DIGEST' },
         ]"
       />
     </template>

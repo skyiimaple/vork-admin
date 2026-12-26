@@ -49,6 +49,9 @@ export interface PostSummary {
   sourceUrls: string[]
   contentType: PostContentType
   featured: boolean
+  viewCount?: number
+  likeCount?: number
+  commentCount?: number
 }
 
 export interface Post extends PostSummary {
@@ -220,6 +223,89 @@ export interface MenuRecord {
   sortOrder: number
   visible: boolean
   depth: number
+}
+
+export interface PostMetaPatch {
+  contentType?: PostContentType
+  publishedAt?: string | null
+  status?: PostStatus
+  featured?: boolean
+}
+
+export interface ArchiveYearSummary {
+  year: number
+  count: number
+  draftCount: number
+  hidden: boolean
+}
+
+export interface BlogWorkRecord {
+  id: number
+  code: string
+  category: string
+  badge: string
+  title: string
+  summary: string
+  metrics: string[]
+  bullets: string[]
+  proof: string
+  stack: string[]
+  linkUrl: string
+  linkType: 'external' | 'internal'
+  sortOrder: number
+  visible: boolean
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+export interface BlogBookmarkRecord {
+  id: number
+  name: string
+  description: string
+  url: string
+  category: string
+  added: string
+  sortOrder: number
+  visible: boolean
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+export interface BlogProfileRecord {
+  author: string
+  role: string
+  email: string
+  bio: string
+  aboutIntro: string
+  metrics: Array<{ value: string; label: string }>
+  techStackGroups: Array<{ label: string; items: string[] }>
+  capabilityMatrix: Array<{ title: string; items: string[] }>
+  engineeringTimeline: Array<{ period: string; title: string; description: string }>
+  githubUrl: string
+  toolboxUrl: string
+  svgUrl: string
+  uiUrl: string
+}
+
+export interface BlogConfigRecord {
+  commentRequireReview: boolean
+  archiveSubtitle: string
+  archiveHiddenYears: number[]
+}
+
+export interface BlogCommentRecord {
+  id: number
+  postId: number
+  postTitle: string
+  postSlug: string
+  parentId: number | null
+  replyTo: string | null
+  author: string
+  role: string | null
+  content: string
+  status: 'VISIBLE' | 'PENDING' | 'HIDDEN'
+  likes: number
+  createdAt: string
 }
 
 export interface MenuNode {

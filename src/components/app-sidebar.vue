@@ -34,15 +34,22 @@ const groups = computed<SidebarGroup[]>(() => {
   )
   const workspaceRoutes = new Set(['/dashboard', '/analytics', '/chats'])
   const businessRoutes = new Set([
-    '/users',
-    '/articles',
+    '/publish-tokens',
     '/media-svgs',
     '/miniapp-config',
+    '/users',
+  ])
+  const blogRoutes = new Set([
+    '/articles',
     '/categories',
-    '/publish-tokens',
+    '/blog-comments',
+    '/blog-works',
+    '/blog-bookmarks',
+    '/blog-archives',
+    '/blog-profile',
+    '/files',
     '/article-audit-logs',
   ])
-  const blogRoutes = new Set(['/files'])
   const systemRoutes = new Set(['/roles', '/menus', '/permissions', '/account', '/ai-gateway'])
   const used = new Set<string | number>()
   const select = (routes: Set<string>) =>

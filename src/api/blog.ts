@@ -3,11 +3,13 @@ import { collectPages, type Page } from './response'
 import type {
   ArticleAuditLog,
   AuditLogQuery,
+  ArchiveYearSummary,
   Category,
   CategoryInput,
   Post,
   PostInput,
   PostListQuery,
+  PostMetaPatch,
   PostSummary,
   PublishToken,
   PublishTokenCreated,
@@ -37,10 +39,11 @@ export function normalizePostSummary(raw: Partial<PostSummary> & { id: number })
     source: raw.source === 'AI' ? 'AI' : 'MANUAL',
     sourceUrls: asStringArray(raw.sourceUrls),
     contentType:
-      raw.contentType === 'AI_BRIEF' || raw.contentType === 'WEEKLY_DIGEST'
-        ? raw.contentType
-        : 'DEEP_DIVE',
+      raw.contentType === 'WEEKLY_DIGEST' ? 'WEEKLY_DIGEST' : 'DEEP_DIVE',
     featured: Boolean(raw.featured),
+    viewCount: Number(raw.viewCount) || 0,
+    likeCount: Number(raw.likeCount) || 0,
+    commentCount: Number(raw.commentCount) || 0,
   }
 }
 
@@ -93,6 +96,17 @@ export function updateAdminPost(id: number, body: PostInput) {
 
 export function deleteAdminPost(id: number) {
   return api<null>(`/api/v1/admin/posts/${id}`, { method: 'DELETE' })
+}
+
+export function patchAdminPostMeta(id: number, body: PostMetaPatch) {
+  return api<Post>(`/api/v1/admin/posts/${id}/meta`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  }).then((post) => normalizePost(post))
+}
+
+export function listAdminArchiveYears() {
+  return api<ArchiveYearSummary[]>('/api/v1/admin/posts/archive-years')
 }
 
 export function postToInput(post: Post, status: Post['status'] = post.status): PostInput {

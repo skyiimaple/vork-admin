@@ -54,6 +54,7 @@ function setPageSize(value: number) {
               v-for="header in group.headers"
               :key="header.id"
               class="text-muted-foreground h-10 border-b px-3 text-left align-middle text-sm font-medium"
+              :class="header.column.id === 'actions' ? 'text-right whitespace-nowrap' : ''"
               :style="header.column.id === 'select' ? { width: '36px' } : undefined"
             >
               <flex-render v-if="!header.isPlaceholder" :header="header" />
@@ -74,6 +75,7 @@ function setPageSize(value: number) {
               v-for="cell in row.getAllCells()"
               :key="cell.id"
               class="border-b px-3 py-2.5 align-middle"
+              :class="cell.column.id === 'actions' ? 'whitespace-nowrap' : ''"
             >
               <flex-render :cell="cell" />
             </td>
