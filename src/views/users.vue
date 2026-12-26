@@ -272,7 +272,13 @@ function create() {
         />
       </label>
     </template>
-    <data-table :table="table" empty="还没有用户。" />
+    <data-table
+      :table="table"
+      column-settings
+      storage-key="vork-admin:table:users"
+      actions-width="196px"
+      empty="还没有用户。"
+    />
   </list-frame>
   <user-form-dialog
     :open="dialogOpen"

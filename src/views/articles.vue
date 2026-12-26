@@ -317,7 +317,6 @@ const categoryOptions = computed(() => [
     title="文章"
     description="按服务端分页管理深度文章与每周汇总。"
     fill-height
-    :class="dense ? 'text-xs' : ''"
     @reset="resetFilters"
     @query="postsQuery.refetch()"
   >
@@ -405,7 +404,11 @@ const categoryOptions = computed(() => [
     </template>
     <data-table
       :table="table"
+      :density="dense ? 'compact' : 'default'"
       :remote="{ pageIndex, pageSize, total }"
+      column-settings
+      storage-key="vork-admin:table:articles"
+      actions-width="196px"
       @page-change="pageIndex = $event"
     >
       <template #empty>

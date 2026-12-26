@@ -27,6 +27,34 @@ it('renders server totals and page controls without a native select', async () =
   expect(html).toContain('aria-current="page"')
   expect(html).toContain('aria-label="下一页"')
   expect(html).not.toContain('<select')
+  expect(html).not.toContain('>操作<')
+})
+it('renders VDataTable horizontal scroll and fixed select/actions columns', async () => {
+  const app = createSSRApp({
+    setup() {
+      const { table } = useClientTable(
+        ref([{ id: 1, title: '长标题行', updatedAt: '2026-12-26 12:00' }]),
+        [
+          { id: 'select', header: '', cell: () => '' },
+          { accessorKey: 'title', header: '标题' },
+          { accessorKey: 'updatedAt', header: '更新时间' },
+          { id: 'actions', header: '', cell: () => h('button', '编辑') },
+        ],
+      )
+      return () =>
+        h(DataTable<{ id: number; title: string; updatedAt: string }>, {
+          table,
+          scrollX: '920px',
+          columnSettings: true,
+        })
+    },
+  })
+  const html = await renderToString(app)
+  expect(html).toContain('vk-table-container')
+  expect(html).toContain('min-width:920px')
+  expect(html).toContain('vk-table__cell--fixed-left')
+  expect(html).toContain('vk-table__cell--fixed-right')
+  expect(html).toContain('编辑')
 })
 it('hides analytics navigation without analytics:read', () => {
   const routes = (can: (code: string) => boolean) =>

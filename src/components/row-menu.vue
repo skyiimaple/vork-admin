@@ -96,7 +96,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="flex items-center justify-end gap-1 whitespace-nowrap">
+  <div class="flex items-center justify-start gap-1 whitespace-nowrap">
     <v-button
       v-for="(action, index) in inlineActions"
       :key="`${action.label}-${index}`"

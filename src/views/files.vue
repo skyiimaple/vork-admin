@@ -359,6 +359,9 @@ function resetFilters() {
     <data-table
       :table="table"
       :remote="{ pageIndex, pageSize, total }"
+      column-settings
+      storage-key="vork-admin:table:files"
+      actions-width="208px"
       @page-change="pageIndex = $event"
     >
       <template #empty>

@@ -7,6 +7,7 @@ import {
   VCard,
   VCheckbox,
   VCodeBlock,
+  VDataTable,
   VEmptyState,
   VFilterPills,
   VIcon,
@@ -18,6 +19,8 @@ import {
   VTextClamp,
   VTextarea,
   useToast,
+  type RowRecord,
+  type VTableColumn,
 } from 'vork-ui'
 import {
   AI_PLATFORM_PRESETS,
@@ -110,6 +113,21 @@ const logsQuery = useQuery({
 const platforms = computed(() => platformsQuery.data.value ?? [])
 const accounts = computed(() => accountsQuery.data.value ?? [])
 const tokens = computed(() => tokensQuery.data.value ?? [])
+
+const logColumns: VTableColumn[] = [
+  { key: 'createdAt', label: '时间', width: '160px' },
+  { key: 'platform', label: '平台 / 账号', minWidth: '170px' },
+  { key: 'model', label: '模型', minWidth: '150px' },
+  { key: 'auth', label: '鉴权 / 来源', minWidth: '150px' },
+  { key: 'tokens', label: 'Tokens', minWidth: '140px' },
+  { key: 'latencyMs', label: '耗时', width: '90px' },
+  { key: 'status', label: '状态', width: '100px' },
+  { key: 'errorMessage', label: '详情', minWidth: '220px', wrap: true },
+]
+
+const logRows = computed<RowRecord[]>(
+  () => (logsQuery.data.value?.list ?? []) as unknown as RowRecord[],
+)
 
 const tabOptions = computed(() => [
   { label: '平台与账号', value: 'platforms', count: platforms.value.length, icon: 'cpu' },
@@ -933,98 +951,89 @@ async function copyText(value: string, label: string) {
           />
         </div>
 
-        <div class="list-surface">
-          <div class="overflow-x-auto">
-            <table class="data-table w-full border-collapse">
-              <thead>
-                <tr>
-                  <th class="text-muted-foreground border-b px-3 py-2.5 text-left text-xs">时间</th>
-                  <th class="text-muted-foreground border-b px-3 py-2.5 text-left text-xs">
-                    平台 / 账号
-                  </th>
-                  <th class="text-muted-foreground border-b px-3 py-2.5 text-left text-xs">模型</th>
-                  <th class="text-muted-foreground border-b px-3 py-2.5 text-left text-xs">
-                    鉴权 / 来源
-                  </th>
-                  <th class="text-muted-foreground border-b px-3 py-2.5 text-left text-xs">
-                    Tokens
-                  </th>
-                  <th class="text-muted-foreground border-b px-3 py-2.5 text-left text-xs">耗时</th>
-                  <th class="text-muted-foreground border-b px-3 py-2.5 text-left text-xs">状态</th>
-                  <th class="text-muted-foreground border-b px-3 py-2.5 text-left text-xs">详情</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-if="!logsQuery.data.value?.list.length">
-                  <td colspan="8" class="text-muted-foreground px-3 py-8 text-center text-sm">
-                    {{ logsQuery.isPending.value ? '正在加载调用日志…' : '暂无调用记录' }}
-                  </td>
-                </tr>
-                <tr v-for="log in logsQuery.data.value?.list ?? []" :key="log.id">
-                  <td class="border-b px-3 py-2.5 text-xs whitespace-nowrap">
-                    {{ formatShanghai(log.createdAt) }}
-                  </td>
-                  <td class="border-b px-3 py-2.5 font-mono text-xs whitespace-nowrap">
-                    {{ log.platformCode }} / {{ log.accountCode }}
-                  </td>
-                  <td class="border-b px-3 py-2.5 font-mono text-xs">{{ log.model }}</td>
-                  <td class="border-b px-3 py-2.5 text-xs">
-                    {{ log.authType === 'api_token' ? 'API Token' : 'JWT' }}
-                    <span v-if="log.callerApp" class="text-muted-foreground">
-                      · {{ log.callerApp }}
-                    </span>
-                  </td>
-                  <td class="border-b px-3 py-2.5 font-mono text-xs tabular-nums">
-                    {{ log.totalTokens }}
-                    <span class="text-muted-foreground">
-                      ({{ log.promptTokens }}+{{ log.completionTokens }})
-                    </span>
-                  </td>
-                  <td class="border-b px-3 py-2.5 font-mono text-xs tabular-nums">
-                    {{ log.latencyMs }}ms
-                  </td>
-                  <td class="border-b px-3 py-2.5">
-                    <v-badge
-                      :variant="
-                        log.status === 'success'
-                          ? 'success'
-                          : log.status === 'quota_blocked'
-                            ? 'warning'
-                            : 'danger'
-                      "
-                    >
-                      {{
-                        log.status === 'success'
-                          ? '成功'
-                          : log.status === 'quota_blocked'
-                            ? '配额拦截'
-                            : '失败'
-                      }}
-                    </v-badge>
-                  </td>
-                  <td class="max-w-[240px] border-b px-3 py-2.5 text-xs">
-                    <v-text-clamp
-                      v-if="log.errorMessage"
-                      :text="log.errorMessage"
-                      :lines="1"
-                      mode="popover"
-                      copyable
-                    />
-                    <span v-else class="text-muted-foreground">—</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="border-t px-4 py-2.5">
-            <v-pagination
-              :page-index="logFilters.pageIndex"
-              :page-size="logFilters.pageSize"
-              :total="logsQuery.data.value?.total ?? 0"
-              @update:page-index="logFilters.pageIndex = $event"
-              @update:page-size="logFilters.pageSize = $event"
-            />
-          </div>
+        <div class="list-surface overflow-hidden">
+          <v-data-table
+            :columns="logColumns"
+            :rows="logRows"
+            row-key="id"
+            scroll-x="1080px"
+            sticky-header
+            column-settings
+            storage-key="vork-admin:table:ai-logs"
+            :loading="logsQuery.isPending.value"
+            empty-text="暂无调用记录"
+          >
+            <template #cell-createdAt="{ row }">
+              <span class="text-xs whitespace-nowrap">
+                {{ formatShanghai(String(row.createdAt ?? '')) }}
+              </span>
+            </template>
+            <template #cell-platform="{ row }">
+              <span class="font-mono text-xs whitespace-nowrap">
+                {{ row.platformCode }} / {{ row.accountCode }}
+              </span>
+            </template>
+            <template #cell-model="{ row }">
+              <span class="font-mono text-xs">{{ row.model }}</span>
+            </template>
+            <template #cell-auth="{ row }">
+              <span class="text-xs">
+                {{ row.authType === 'api_token' ? 'API Token' : 'JWT' }}
+                <span v-if="row.callerApp" class="text-muted-foreground">
+                  · {{ row.callerApp }}
+                </span>
+              </span>
+            </template>
+            <template #cell-tokens="{ row }">
+              <span class="font-mono text-xs tabular-nums">
+                {{ row.totalTokens }}
+                <span class="text-muted-foreground">
+                  ({{ row.promptTokens }}+{{ row.completionTokens }})
+                </span>
+              </span>
+            </template>
+            <template #cell-latencyMs="{ row }">
+              <span class="font-mono text-xs tabular-nums">{{ row.latencyMs }}ms</span>
+            </template>
+            <template #cell-status="{ row }">
+              <v-badge
+                :variant="
+                  row.status === 'success'
+                    ? 'success'
+                    : row.status === 'quota_blocked'
+                      ? 'warning'
+                      : 'danger'
+                "
+              >
+                {{
+                  row.status === 'success'
+                    ? '成功'
+                    : row.status === 'quota_blocked'
+                      ? '配额拦截'
+                      : '失败'
+                }}
+              </v-badge>
+            </template>
+            <template #cell-errorMessage="{ row }">
+              <v-text-clamp
+                v-if="row.errorMessage"
+                :text="String(row.errorMessage)"
+                :lines="1"
+                mode="popover"
+                copyable
+              />
+              <span v-else class="text-muted-foreground text-xs">—</span>
+            </template>
+            <template #footer>
+              <v-pagination
+                :page-index="logFilters.pageIndex"
+                :page-size="logFilters.pageSize"
+                :total="logsQuery.data.value?.total ?? 0"
+                @update:page-index="logFilters.pageIndex = $event"
+                @update:page-size="logFilters.pageSize = $event"
+              />
+            </template>
+          </v-data-table>
         </div>
       </section>
     </template>

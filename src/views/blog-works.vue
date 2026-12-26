@@ -255,7 +255,12 @@ const { table } = useClientTable(rows, columns)
     <template #actions>
       <v-button variant="primary" size="sm" @click="openCreate">+ 新增作品</v-button>
     </template>
-    <data-table :table="table">
+    <data-table
+      :table="table"
+      column-settings
+      storage-key="vork-admin:table:blog-works"
+      actions-width="196px"
+    >
       <template #empty>
         <div class="py-8 text-sm">
           {{ worksQuery.isPending.value ? '正在加载作品…' : '还没有配置任何作品。' }}

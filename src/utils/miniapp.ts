@@ -296,6 +296,19 @@ export function resolvePreviewSkin(
   return { id: fallback?.id ?? 'default', reason: 'default', skin: fallback }
 }
 
+/** 首次进入页面时，详细配置默认选中当前真正生效的皮肤：强制 > 今日命中 > 默认 > 第一套 */
+export function resolveInitialActiveSkinId(
+  config: MiniappHomeConfig,
+  activeSkinToday?: MiniappSkinId | null,
+): MiniappSkinId {
+  const ids = new Set(config.skins.map((s) => s.id))
+  const candidates = [config.forceSkin, activeSkinToday, config.defaultSkin]
+  for (const id of candidates) {
+    if (id && ids.has(id)) return id
+  }
+  return config.skins[0]?.id ?? 'default'
+}
+
 export function cloneMiniappConfig(config: MiniappHomeConfig): MiniappHomeConfig {
   return {
     defaultSkin: config.defaultSkin,

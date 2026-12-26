@@ -38,7 +38,13 @@ function keyDelta(event: KeyboardEvent, pane: HTMLElement) {
 }
 
 export function adminScrollPane() {
-  const candidates = ['.admin-page', '.data-table__scroll', '.vk-shell__content']
+  const candidates = [
+    '.admin-page',
+    '.vk-table-body-wrap',
+    '.vk-table-wrap',
+    '.data-table__scroll',
+    '.vk-shell__content',
+  ]
   for (const selector of candidates) {
     const pane = document.querySelector<HTMLElement>(selector)
     if (pane && canScroll(pane)) return pane

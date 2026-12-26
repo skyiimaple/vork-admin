@@ -12,6 +12,7 @@ import {
   getZodiacForYear,
   isDateInMiniappSchedule,
   moveCardInList,
+  resolveInitialActiveSkinId,
   resolvePreviewSkin,
   toggleCardInList,
   validateMiniappDraft,
@@ -124,6 +125,14 @@ describe('miniapp utils', () => {
       id: 'default',
       reason: 'forced',
     })
+  })
+
+  it('picks the initial detail tab from force > today > default', () => {
+    expect(resolveInitialActiveSkinId(baseConfig, 'winter-snow')).toBe('winter-snow')
+    expect(resolveInitialActiveSkinId(baseConfig, null)).toBe('default')
+    const forced = cloneMiniappConfig(baseConfig)
+    forced.forceSkin = 'new-year'
+    expect(resolveInitialActiveSkinId(forced, 'winter-snow')).toBe('new-year')
   })
 
   it('toggles and reorders cards cleanly', () => {

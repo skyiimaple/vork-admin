@@ -43,6 +43,7 @@ import {
   getSkinMeta,
   getZodiacForYear,
   moveCardInList,
+  resolveInitialActiveSkinId,
   resolvePreviewSkin,
   toggleCardInList,
   validateMiniappDraft,
@@ -56,7 +57,9 @@ const queryClient = useQueryClient()
 
 const resetDialogOpen = ref(false)
 const selectedAppKey = ref('pick-one')
-const activeSkinId = ref<MiniappSkinId>('winter-snow')
+const activeSkinId = ref<MiniappSkinId>('default')
+const initializedAppKey = ref('')
+const resetPending = ref(false)
 const previewDate = ref(getShanghaiToday())
 const draft = ref<MiniappHomeConfig | null>(null)
 const savedSnapshot = ref('')
@@ -93,8 +96,11 @@ watch(
     const cloned = enforceLockedSkinPets(cloneMiniappConfig(value.config), value.catalog)
     draft.value = cloned
     savedSnapshot.value = JSON.stringify(cloned)
-    if (!cloned.skins.some((s) => s.id === activeSkinId.value)) {
-      activeSkinId.value = cloned.skins[0]?.id ?? 'default'
+    if (value.appKey !== initializedAppKey.value) {
+      initializedAppKey.value = value.appKey
+      activeSkinId.value = resolveInitialActiveSkinId(cloned, value.activeSkinToday)
+    } else if (!cloned.skins.some((s) => s.id === activeSkinId.value)) {
+      activeSkinId.value = resolveInitialActiveSkinId(cloned, value.activeSkinToday)
     }
   },
   { immediate: true },
@@ -253,6 +259,28 @@ function reasonLabel(reason: 'forced' | 'schedule' | 'default') {
   return '默认回退'
 }
 
+function hasSkin(id: MiniappSkinId) {
+  return Boolean(draft.value?.skins.some((s) => s.id === id))
+}
+
+/** 顶部「默认皮肤」变更时，下方详细配置同步切到该皮肤 */
+function updateDefaultSkin(next: MiniappSkinId) {
+  if (!draft.value) return
+  draft.value.defaultSkin = next
+  if (hasSkin(next)) activeSkinId.value = next
+}
+
+/** 顶部「强制覆盖皮肤」变更时，下方切到强制皮肤；取消强制则切回当前模拟生效的皮肤 */
+function updateForceSkin(next: '' | MiniappSkinId) {
+  if (!draft.value) return
+  draft.value.forceSkin = next === '' ? null : next
+  if (next !== '') {
+    if (hasSkin(next)) activeSkinId.value = next
+    return
+  }
+  activeSkinId.value = resolvePreviewSkin(draft.value, previewDate.value || getShanghaiToday()).id
+}
+
 function updateScheduleMode(mode: ScheduleMode) {
   const skin = activeSkin.value
   if (!skin) return
@@ -334,15 +362,13 @@ const saveMutation = useMutation({
     if (validationError) throw new Error(validationError)
     return updateMiniappConfig(selectedAppKey.value, draft.value)
   },
-  onSuccess: async (updated) => {
+  onSuccess: (updated) => {
     const cloned = enforceLockedSkinPets(cloneMiniappConfig(updated.config), updated.catalog)
     draft.value = cloned
     savedSnapshot.value = JSON.stringify(cloned)
+    queryClient.setQueryData(['miniapp', 'detail', selectedAppKey.value], updated)
     toast.success('小程序配置已保存并生效')
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['miniapp', 'list'] }),
-      queryClient.invalidateQueries({ queryKey: ['miniapp', 'detail', selectedAppKey.value] }),
-    ])
+    void queryClient.invalidateQueries({ queryKey: ['miniapp', 'list'] })
   },
   onError: (reason) => {
     toast.error(errorMessage(reason))
@@ -355,18 +381,20 @@ function handleReset() {
 
 async function confirmReset() {
   resetDialogOpen.value = false
+  resetPending.value = true
   try {
     const updated = await resetMiniappConfig(selectedAppKey.value)
     const cloned = enforceLockedSkinPets(cloneMiniappConfig(updated.config), updated.catalog)
     draft.value = cloned
     savedSnapshot.value = JSON.stringify(cloned)
+    activeSkinId.value = resolveInitialActiveSkinId(cloned, updated.activeSkinToday)
+    queryClient.setQueryData(['miniapp', 'detail', selectedAppKey.value], updated)
     toast.success('已恢复为默认配置')
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['miniapp', 'list'] }),
-      queryClient.invalidateQueries({ queryKey: ['miniapp', 'detail', selectedAppKey.value] }),
-    ])
+    void queryClient.invalidateQueries({ queryKey: ['miniapp', 'list'] })
   } catch (reason) {
     toast.error(errorMessage(reason))
+  } finally {
+    resetPending.value = false
   }
 }
 </script>
@@ -381,11 +409,12 @@ async function confirmReset() {
         </p>
       </div>
       <div class="flex items-center gap-2">
-        <v-badge v-if="isDirty" variant="warning" dot>有未保存修改</v-badge>
+        <v-badge v-if="isDirty" tone="warning" dot>有未保存修改</v-badge>
         <v-button
           variant="outline"
           size="sm"
-          :disabled="!detail || saveMutation.isPending.value"
+          :loading="resetPending"
+          :disabled="!detail || saveMutation.isPending.value || resetPending"
           @click="handleReset"
         >
           恢复默认
@@ -394,7 +423,8 @@ async function confirmReset() {
           variant="primary"
           size="sm"
           icon="save"
-          :disabled="!draft || !isDirty || saveMutation.isPending.value"
+          :loading="saveMutation.isPending.value"
+          :disabled="!draft || saveMutation.isPending.value || resetPending"
           @click="saveMutation.mutate()"
         >
           {{ saveMutation.isPending.value ? '保存中…' : '保存配置' }}
@@ -462,7 +492,7 @@ async function confirmReset() {
               <form-select
                 :model-value="draft.defaultSkin"
                 :options="skinOptions"
-                @update:model-value="draft.defaultSkin = $event"
+                @update:model-value="updateDefaultSkin"
               />
             </div>
 
@@ -471,7 +501,7 @@ async function confirmReset() {
               <form-select
                 :model-value="draft.forceSkin ?? ''"
                 :options="forceSkinOptions"
-                @update:model-value="draft.forceSkin = $event === '' ? null : $event"
+                @update:model-value="updateForceSkin"
               />
             </div>
 
@@ -534,16 +564,34 @@ async function confirmReset() {
       <section class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-semibold">分皮肤详细配置</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-semibold">分皮肤详细配置</h2>
+              <v-badge v-if="activeSkinId === draft.defaultSkin" tone="accent" dot>
+                当前默认皮肤
+              </v-badge>
+              <v-badge v-if="draft.forceSkin && activeSkinId === draft.forceSkin" tone="info" dot>
+                当前强制生效
+              </v-badge>
+            </div>
             <p class="text-muted-foreground text-xs">
               分别调整每套皮肤的生效时间、右下角宠物、上架卡片顺序与彩蛋文案。
             </p>
           </div>
-          <v-segmented
-            :model-value="activeSkinId"
-            :options="skinTabOptions"
-            @update:model-value="activeSkinId = String($event) as MiniappSkinId"
-          />
+          <div class="flex flex-wrap items-center gap-2">
+            <v-button
+              v-if="activeSkinId !== draft.defaultSkin"
+              variant="outline"
+              size="sm"
+              @click="updateDefaultSkin(activeSkinId)"
+            >
+              设为默认皮肤
+            </v-button>
+            <v-segmented
+              :model-value="activeSkinId"
+              :options="skinTabOptions"
+              @update:model-value="activeSkinId = String($event) as MiniappSkinId"
+            />
+          </div>
         </div>
 
         <div v-if="activeSkin" class="grid gap-4 lg:grid-cols-2">
