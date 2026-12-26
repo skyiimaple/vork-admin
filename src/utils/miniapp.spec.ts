@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { MiniappHomeConfig } from '@/api/miniapp'
 import {
+  buildDefaultScheduleForMode,
   cloneMiniappConfig,
+  doMiniappSchedulesOverlap,
   enforceLockedSkinPets,
+  findScheduleOverlaps,
   getLockedPetForSkin,
   getPetLabel,
   getSkinLabel,
@@ -183,5 +186,68 @@ describe('miniapp utils', () => {
     const healedNewYear = enforceLockedSkinPets(wrongNewYearPet)
     expect(healedNewYear.skins[2]!.pet).toBe('lantern')
     expect(healedNewYear.skins[2]!.petYearOverride).toBeNull()
+  })
+
+  it('builds non-inverted default range schedules including cross-year windows', () => {
+    expect(buildDefaultScheduleForMode('new-year', 'range', null, '2026-12-26')).toEqual({
+      mode: 'range',
+      start: '2026-12-28',
+      end: '2027-01-05',
+    })
+    expect(buildDefaultScheduleForMode('winter-snow', 'range', null, '2026-12-26')).toEqual({
+      mode: 'range',
+      start: '2026-12-12',
+      end: '2026-12-27',
+    })
+    expect(buildDefaultScheduleForMode('new-year', 'annual', null, '2026-12-26')).toEqual({
+      mode: 'annual',
+      start: '12-28',
+      end: '01-05',
+    })
+    expect(
+      buildDefaultScheduleForMode(
+        'new-year',
+        'none',
+        { mode: 'annual', start: '12-28', end: '01-05' },
+        '2026-12-26',
+      ),
+    ).toBeNull()
+  })
+
+  it('detects overlapping schedules across annual and range modes', () => {
+    expect(findScheduleOverlaps(baseConfig.skins)).toEqual([])
+
+    const overlapping = cloneMiniappConfig(baseConfig)
+    overlapping.skins[1]!.schedule = { mode: 'annual', start: '12-12', end: '12-31' }
+    const warnings = findScheduleOverlaps(overlapping.skins)
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toContain('限时冰雪皮肤')
+    expect(warnings[0]).toContain('元旦跨年皮肤')
+    expect(warnings[0]).toContain('优先命中「限时冰雪皮肤」')
+
+    expect(
+      doMiniappSchedulesOverlap(
+        { mode: 'annual', start: '12-28', end: '01-05' },
+        { mode: 'range', start: '2027-01-01', end: '2027-01-03' },
+      ),
+    ).toBe(true)
+    expect(
+      doMiniappSchedulesOverlap(
+        { mode: 'annual', start: '12-28', end: '01-05' },
+        { mode: 'range', start: '2027-01-06', end: '2027-01-10' },
+      ),
+    ).toBe(false)
+    expect(
+      doMiniappSchedulesOverlap(
+        { mode: 'range', start: '2026-12-12', end: '2026-12-27' },
+        { mode: 'range', start: '2026-12-27', end: '2026-12-30' },
+      ),
+    ).toBe(true)
+    expect(
+      doMiniappSchedulesOverlap(
+        { mode: 'range', start: '2026-12-12', end: '2026-12-27' },
+        { mode: 'range', start: '2026-12-28', end: '2027-01-05' },
+      ),
+    ).toBe(false)
   })
 })

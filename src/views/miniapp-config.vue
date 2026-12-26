@@ -31,8 +31,10 @@ import {
   PET_META,
   SKIN_META,
   ZODIAC_OPTIONS,
+  buildDefaultScheduleForMode,
   cloneMiniappConfig,
   enforceLockedSkinPets,
+  findScheduleOverlaps,
   getLockedPetForSkin,
   getPetLabel,
   getPetPreviewLabel,
@@ -183,6 +185,14 @@ const activeSkinLockedPetLabel = computed(() => {
   return getPetLabel(activeSkinLockedPet.value, detail.value?.catalog)
 })
 
+const activeSkinDefaultEgg = computed(
+  () => detail.value?.defaultConfig.skins.find((s) => s.id === activeSkin.value?.id)?.easterEgg ?? null,
+)
+
+const scheduleOverlaps = computed(() =>
+  draft.value ? findScheduleOverlaps(draft.value.skins, detail.value?.catalog) : [],
+)
+
 const preview = computed(() => {
   if (!draft.value) return null
   return resolvePreviewSkin(draft.value, previewDate.value || getShanghaiToday())
@@ -245,23 +255,7 @@ function reasonLabel(reason: 'forced' | 'schedule' | 'default') {
 function updateScheduleMode(mode: ScheduleMode) {
   const skin = activeSkin.value
   if (!skin) return
-  const defaults = getSkinMeta(skin.id).defaultSchedule
-  if (mode === 'none') {
-    skin.schedule = null
-  } else if (mode === 'annual') {
-    skin.schedule = {
-      mode: 'annual',
-      start: skin.schedule?.mode === 'annual' ? skin.schedule.start : defaults.start,
-      end: skin.schedule?.mode === 'annual' ? skin.schedule.end : defaults.end,
-    }
-  } else {
-    const year = getShanghaiToday().slice(0, 4)
-    skin.schedule = {
-      mode: 'range',
-      start: skin.schedule?.mode === 'range' ? skin.schedule.start : `${year}-${defaults.start}`,
-      end: skin.schedule?.mode === 'range' ? skin.schedule.end : `${year}-${defaults.end}`,
-    }
-  }
+  skin.schedule = buildDefaultScheduleForMode(skin.id, mode, skin.schedule)
 }
 
 function updateActiveSkinPet(next: MiniappPetKind) {
@@ -362,7 +356,7 @@ async function confirmReset() {
   resetDialogOpen.value = false
   try {
     const updated = await resetMiniappConfig(selectedAppKey.value)
-    const cloned = cloneMiniappConfig(updated.config)
+    const cloned = enforceLockedSkinPets(cloneMiniappConfig(updated.config), updated.catalog)
     draft.value = cloned
     savedSnapshot.value = JSON.stringify(cloned)
     toast.success('已恢复为默认配置')
@@ -520,6 +514,17 @@ async function confirmReset() {
                     : '未启用'
                 }}
               </p>
+            </div>
+          </div>
+
+          <div
+            v-if="scheduleOverlaps.length"
+            role="alert"
+            class="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-200"
+          >
+            <v-icon name="alert-triangle" :size="15" class="mt-0.5 shrink-0" />
+            <div class="space-y-1">
+              <p v-for="warning in scheduleOverlaps" :key="warning">{{ warning }}</p>
             </div>
           </div>
         </div>
@@ -739,7 +744,10 @@ async function confirmReset() {
                 <div class="grid gap-3 sm:grid-cols-2">
                   <div class="space-y-1.5">
                     <label class="text-xs font-medium">彩蛋 ID</label>
-                    <v-input v-model="activeSkin.easterEgg.id" placeholder="redgreen-winter" />
+                    <v-input
+                      v-model="activeSkin.easterEgg.id"
+                      :placeholder="activeSkinDefaultEgg?.id ?? 'redgreen-winter'"
+                    />
                   </div>
                   <div class="space-y-1.5">
                     <label class="text-xs font-medium">解锁卡片</label>
@@ -769,24 +777,33 @@ async function confirmReset() {
 
                 <div class="space-y-1.5">
                   <label class="text-xs font-medium">进入引导气泡（留空不自动弹出）</label>
-                  <v-input v-model="activeSkin.easterEgg.hintText" placeholder="连续点击有彩蛋哦" />
+                  <v-input
+                    v-model="activeSkin.easterEgg.hintText"
+                    :placeholder="activeSkinDefaultEgg?.hintText ?? '连续点击有彩蛋哦'"
+                  />
                 </div>
                 <div class="space-y-1.5">
                   <label class="text-xs font-medium">单次点击回应文案</label>
-                  <v-input v-model="activeSkin.easterEgg.tapText" placeholder="圣诞节快乐呀！" />
+                  <v-input
+                    v-model="activeSkin.easterEgg.tapText"
+                    :placeholder="activeSkinDefaultEgg?.tapText ?? '圣诞节快乐呀！'"
+                  />
                 </div>
                 <div class="space-y-1.5">
                   <label class="text-xs font-medium">解锁瞬间文案</label>
                   <v-input
                     v-model="activeSkin.easterEgg.unlockText"
-                    placeholder="彩蛋解锁！新卡片已出现 🎄🔥"
+                    :placeholder="activeSkinDefaultEgg?.unlockText ?? '彩蛋解锁！新卡片已出现 🎄🔥'"
                   />
                 </div>
                 <div class="space-y-1.5">
                   <label class="text-xs font-medium">解锁后再点文案</label>
                   <v-input
                     v-model="activeSkin.easterEgg.unlockedTapText"
-                    placeholder="彩蛋卡片已经亮出来啦，快点进去嗨！🎄"
+                    :placeholder="
+                      activeSkinDefaultEgg?.unlockedTapText ??
+                      '彩蛋卡片已经亮出来啦，快点进去嗨！🎄'
+                    "
                   />
                 </div>
               </div>

@@ -172,6 +172,31 @@ export function isValidYmd(ymd: string): boolean {
   return day <= new Date(Date.UTC(year, month, 0)).getUTCDate()
 }
 
+export function buildDefaultScheduleForMode(
+  skinId: MiniappSkinId,
+  mode: 'none' | 'annual' | 'range',
+  current: MiniappSkinSchedule | null,
+  todayYmd: string = getShanghaiToday(),
+): MiniappSkinSchedule | null {
+  const defaults = getSkinMeta(skinId).defaultSchedule
+  if (mode === 'none') return null
+  if (mode === 'annual') {
+    return current?.mode === 'annual'
+      ? { mode: 'annual', start: current.start, end: current.end }
+      : { mode: 'annual', start: defaults.start, end: defaults.end }
+  }
+  if (current?.mode === 'range') {
+    return { mode: 'range', start: current.start, end: current.end }
+  }
+  const startYear = Number(todayYmd.slice(0, 4))
+  const endYear = defaults.start > defaults.end ? startYear + 1 : startYear
+  return {
+    mode: 'range',
+    start: `${startYear}-${defaults.start}`,
+    end: `${endYear}-${defaults.end}`,
+  }
+}
+
 export function isDateInMiniappSchedule(
   schedule: MiniappSkinSchedule | null,
   ymd: string,
@@ -185,6 +210,68 @@ export function isDateInMiniappSchedule(
     return mmdd >= schedule.start || mmdd <= schedule.end
   }
   return ymd >= schedule.start && ymd <= schedule.end
+}
+
+function splitAnnualSlices(schedule: Extract<MiniappSkinSchedule, { mode: 'annual' }>): [string, string][] {
+  if (schedule.start <= schedule.end) {
+    return [[schedule.start, schedule.end]]
+  }
+  return [
+    [schedule.start, '12-31'],
+    ['01-01', schedule.end],
+  ]
+}
+
+export function doMiniappSchedulesOverlap(
+  a: MiniappSkinSchedule | null,
+  b: MiniappSkinSchedule | null,
+): boolean {
+  if (!a || !b) return false
+  if (a.mode === 'range' && b.mode === 'range') {
+    return a.start <= b.end && b.start <= a.end
+  }
+  if (a.mode === 'annual' && b.mode === 'annual') {
+    const slicesA = splitAnnualSlices(a)
+    const slicesB = splitAnnualSlices(b)
+    return slicesA.some(([aStart, aEnd]) =>
+      slicesB.some(([bStart, bEnd]) => aStart <= bEnd && bStart <= aEnd),
+    )
+  }
+  const annual = a.mode === 'annual' ? a : (b as Extract<MiniappSkinSchedule, { mode: 'annual' }>)
+  const range = a.mode === 'range' ? a : (b as Extract<MiniappSkinSchedule, { mode: 'range' }>)
+  const startYear = Number(range.start.slice(0, 4))
+  const endYear = Number(range.end.slice(0, 4))
+  if (endYear - startYear >= 2) return true
+  const slices = splitAnnualSlices(annual)
+  for (let y = startYear; y <= endYear; y += 1) {
+    for (const [s, e] of slices) {
+      const aStart = `${y}-${s}`
+      const aEnd = `${y}-${e}`
+      if (aStart <= range.end && range.start <= aEnd) return true
+    }
+  }
+  return false
+}
+
+export function findScheduleOverlaps(
+  skins: readonly MiniappSkinConfig[],
+  catalog?: MiniappCatalog,
+): string[] {
+  const warnings: string[] = []
+  for (let i = 0; i < skins.length; i += 1) {
+    for (let j = i + 1; j < skins.length; j += 1) {
+      const first = skins[i]!
+      const second = skins[j]!
+      if (doMiniappSchedulesOverlap(first.schedule, second.schedule)) {
+        const labelI = getSkinLabel(first.id, catalog)
+        const labelJ = getSkinLabel(second.id, catalog)
+        warnings.push(
+          `「${labelI}」与「${labelJ}」的定时窗口存在重叠，重叠日期将优先命中「${labelI}」`,
+        )
+      }
+    }
+  }
+  return warnings
 }
 
 export function resolvePreviewSkin(

@@ -13,6 +13,7 @@ export const ALLOWED_FILE_EXTENSIONS = [
   'css',
   'csv',
   'py',
+  'vue',
   'zip',
   'png',
   'jpg',
@@ -20,10 +21,12 @@ export const ALLOWED_FILE_EXTENSIONS = [
   'gif',
   'webp',
   'svg',
+  'webm',
+  'mp4',
 ] as const
 
 export type AllowedFileExtension = (typeof ALLOWED_FILE_EXTENSIONS)[number]
-export type FilePreviewKind = 'image' | 'markdown' | 'text' | 'html' | 'pdf' | 'download'
+export type FilePreviewKind = 'image' | 'video' | 'markdown' | 'text' | 'html' | 'pdf' | 'download'
 
 export const FILE_ACCEPT = ALLOWED_FILE_EXTENSIONS.map((ext) => `.${ext}`).join(',')
 
@@ -33,8 +36,9 @@ export const VISIBILITY_LABELS: Record<FileVisibility, string> = {
 }
 
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'])
+const VIDEO_EXTENSIONS = new Set(['webm', 'mp4'])
 const MARKDOWN_EXTENSIONS = new Set(['md', 'markdown'])
-const TEXT_EXTENSIONS = new Set(['txt', 'json', 'css', 'csv', 'py'])
+const TEXT_EXTENSIONS = new Set(['txt', 'json', 'css', 'csv', 'py', 'vue'])
 const HTML_EXTENSIONS = new Set(['html', 'htm'])
 
 export function fileExtension(filename: string): string {
@@ -51,6 +55,7 @@ export function isAllowedFileExtension(extension: string): extension is AllowedF
 export function previewKind(extension: string): FilePreviewKind {
   const ext = extension.toLowerCase()
   if (IMAGE_EXTENSIONS.has(ext)) return 'image'
+  if (VIDEO_EXTENSIONS.has(ext)) return 'video'
   if (MARKDOWN_EXTENSIONS.has(ext)) return 'markdown'
   if (TEXT_EXTENSIONS.has(ext)) return 'text'
   if (HTML_EXTENSIONS.has(ext)) return 'html'

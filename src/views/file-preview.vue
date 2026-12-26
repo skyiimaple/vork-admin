@@ -45,7 +45,12 @@ async function loadPreview() {
   if (!file.value) return
   try {
     const content = await fetchAdminFileContent(file.value.id)
-    if (kind.value === 'image' || kind.value === 'pdf' || kind.value === 'download') {
+    if (
+      kind.value === 'image' ||
+      kind.value === 'video' ||
+      kind.value === 'pdf' ||
+      kind.value === 'download'
+    ) {
       objectUrl.value = URL.createObjectURL(content.blob)
       return
     }
@@ -187,6 +192,12 @@ function withLibraryBase(
         :src="objectUrl"
         :alt="file.name"
         class="file-preview__image"
+      />
+      <video
+        v-else-if="kind === 'video' && objectUrl"
+        :src="objectUrl"
+        controls
+        class="max-h-[70vh] w-full rounded-lg bg-black"
       />
       <!-- Preview HTML is sanitized via DOMPurify in renderMarkdown. -->
       <!-- eslint-disable vue/no-v-html -->

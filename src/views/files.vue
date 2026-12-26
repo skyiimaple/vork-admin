@@ -404,7 +404,7 @@ function resetFilters() {
       :max-size-bytes="FILE_MAX_BYTES"
       multiple
       title="拖拽文件到此，或点击选择"
-      hint="允许 txt、md、html、pdf、json、css、csv、py、zip 和常见图片，单文件最大 20 MiB"
+      hint="允许 txt、md、html、pdf、json、css、csv、py、vue、zip、常见图片和 webm/mp4 视频，单文件最大 20 MiB"
       @select="handleSelect"
       @error="uploadErrors = [$event]"
     />
