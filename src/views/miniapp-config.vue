@@ -28,11 +28,17 @@ import {
 } from '@/api/miniapp'
 import FormSelect from '@/components/form-select.vue'
 import {
+  PET_META,
+  SKIN_META,
   ZODIAC_OPTIONS,
   cloneMiniappConfig,
   enforceLockedSkinPets,
   getLockedPetForSkin,
+  getPetLabel,
+  getPetPreviewLabel,
   getShanghaiToday,
+  getSkinLabel,
+  getSkinMeta,
   getZodiacForYear,
   moveCardInList,
   resolvePreviewSkin,
@@ -114,10 +120,9 @@ const skinOptions = computed(() => {
       value: s.id as MiniappSkinId,
     }))
   }
-  return [
-    { label: '默认皮肤', value: 'default' as MiniappSkinId },
-    { label: '限时冰雪皮肤', value: 'winter-snow' as MiniappSkinId },
-  ]
+  return (Object.entries(SKIN_META) as [MiniappSkinId, (typeof SKIN_META)[MiniappSkinId]][]).map(
+    ([value, meta]) => ({ label: meta.label, value }),
+  )
 })
 
 const forceSkinOptions = computed(() => [
@@ -136,10 +141,9 @@ const petOptions = computed(() => {
       value: p.id as MiniappPetKind,
     }))
   }
-  return [
-    { label: '当年生肖（按公历）', value: 'zodiac' as MiniappPetKind },
-    { label: '圣诞雪人', value: 'snowman' as MiniappPetKind },
-  ]
+  return (Object.entries(PET_META) as [MiniappPetKind, (typeof PET_META)[MiniappPetKind]][]).map(
+    ([value, meta]) => ({ label: meta.label, value }),
+  )
 })
 
 const scheduleModeOptions: { label: string; value: ScheduleMode }[] = [
@@ -160,7 +164,7 @@ const skinTabOptions = computed(() =>
   (draft.value?.skins ?? []).map((skin) => ({
     label: skinLabel(skin.id),
     value: skin.id,
-    icon: skin.id === 'winter-snow' ? 'snowflake' : 'sun',
+    icon: getSkinMeta(skin.id).icon,
   })),
 )
 
@@ -176,10 +180,7 @@ const activeSkinLockedPet = computed<MiniappPetKind | null>(() => {
 
 const activeSkinLockedPetLabel = computed(() => {
   if (!activeSkinLockedPet.value) return ''
-  return (
-    petOptions.value.find((opt) => opt.value === activeSkinLockedPet.value)?.label ??
-    (activeSkinLockedPet.value === 'snowman' ? '圣诞雪人' : '当年生肖（按公历）')
-  )
+  return getPetLabel(activeSkinLockedPet.value, detail.value?.catalog)
 })
 
 const preview = computed(() => {
@@ -190,7 +191,7 @@ const preview = computed(() => {
 const previewPetText = computed(() => {
   const skin = preview.value?.skin
   if (!skin) return '—'
-  if (skin.pet === 'snowman') return '圣诞帽小雪人'
+  if (skin.pet !== 'zodiac') return getPetPreviewLabel(skin.pet, detail.value?.catalog)
   const year = skin.petYearOverride ?? Number((previewDate.value || getShanghaiToday()).slice(0, 4))
   const zodiac = getZodiacForYear(year)
   return `${zodiac.label}（${year} 公历${skin.petYearOverride ? ' · 已覆盖' : ''}）`
@@ -227,11 +228,8 @@ const disabledCatalogCards = computed(() => {
   return catalogCards.value.filter((c) => !skin.cards.includes(c.id))
 })
 
-function skinLabel(id: string) {
-  return (
-    detail.value?.catalog.skins.find((s) => s.id === id)?.label ??
-    (id === 'winter-snow' ? '限时冰雪皮肤' : '默认皮肤')
-  )
+function skinLabel(id: MiniappSkinId) {
+  return getSkinLabel(id, detail.value?.catalog)
 }
 
 function cardLabel(id: string) {
@@ -247,20 +245,21 @@ function reasonLabel(reason: 'forced' | 'schedule' | 'default') {
 function updateScheduleMode(mode: ScheduleMode) {
   const skin = activeSkin.value
   if (!skin) return
+  const defaults = getSkinMeta(skin.id).defaultSchedule
   if (mode === 'none') {
     skin.schedule = null
   } else if (mode === 'annual') {
     skin.schedule = {
       mode: 'annual',
-      start: skin.schedule?.mode === 'annual' ? skin.schedule.start : '12-12',
-      end: skin.schedule?.mode === 'annual' ? skin.schedule.end : '12-27',
+      start: skin.schedule?.mode === 'annual' ? skin.schedule.start : defaults.start,
+      end: skin.schedule?.mode === 'annual' ? skin.schedule.end : defaults.end,
     }
   } else {
     const year = getShanghaiToday().slice(0, 4)
     skin.schedule = {
       mode: 'range',
-      start: skin.schedule?.mode === 'range' ? skin.schedule.start : `${year}-12-12`,
-      end: skin.schedule?.mode === 'range' ? skin.schedule.end : `${year}-12-27`,
+      start: skin.schedule?.mode === 'range' ? skin.schedule.start : `${year}-${defaults.start}`,
+      end: skin.schedule?.mode === 'range' ? skin.schedule.end : `${year}-${defaults.end}`,
     }
   }
 }
@@ -307,7 +306,9 @@ function toggleEasterEgg(enabled: boolean) {
     skin.easterEgg = null
     return
   }
-  const fallbackEgg = detail.value?.defaultConfig.skins.find((s) => s.easterEgg)?.easterEgg
+  const fallbackEgg =
+    detail.value?.defaultConfig.skins.find((s) => s.id === skin.id)?.easterEgg ??
+    detail.value?.defaultConfig.skins.find((s) => s.easterEgg)?.easterEgg
   skin.easterEgg = fallbackEgg
     ? { ...fallbackEgg }
     : {
@@ -432,11 +433,7 @@ async function confirmReset() {
             <div class="flex flex-wrap items-center gap-2">
               <span class="font-semibold">{{ detail.name }}</span>
               <v-badge variant="neutral">{{ detail.appKey }}</v-badge>
-              <v-badge
-                v-if="preview"
-                :variant="preview.id === 'winter-snow' ? 'info' : 'success'"
-                dot
-              >
+              <v-badge v-if="preview" :variant="getSkinMeta(preview.id).badgeVariant" dot>
                 当前模拟生效：{{ skinLabel(preview.id) }}
               </v-badge>
             </div>

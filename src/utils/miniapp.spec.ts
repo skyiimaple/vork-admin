@@ -4,6 +4,8 @@ import {
   cloneMiniappConfig,
   enforceLockedSkinPets,
   getLockedPetForSkin,
+  getPetLabel,
+  getSkinLabel,
   getZodiacForYear,
   isDateInMiniappSchedule,
   moveCardInList,
@@ -39,6 +41,23 @@ const baseConfig: MiniappHomeConfig = {
         tapText: '圣诞节快乐呀！',
         unlockText: '解锁啦',
         unlockedTapText: '已解锁',
+      },
+    },
+    {
+      id: 'new-year',
+      schedule: { mode: 'annual', start: '12-28', end: '01-05' },
+      pet: 'lantern',
+      petYearOverride: null,
+      cards: ['countdown', 'newyear-wish', 'newyear-bingo', 'eat', 'verdict'],
+      easterEgg: {
+        id: 'time-capsule-2027',
+        unlockCard: 'time-capsule',
+        triggerTaps: 3,
+        windowMs: 2200,
+        hintText: '轻点 3 下小灯笼有纪念彩蛋',
+        tapText: '元旦快乐！',
+        unlockText: '时光船票已启封',
+        unlockedTapText: '已就绪',
       },
     },
   ],
@@ -84,6 +103,14 @@ describe('miniapp utils', () => {
       id: 'winter-snow',
       reason: 'schedule',
     })
+    expect(resolvePreviewSkin(baseConfig, '2026-12-28')).toMatchObject({
+      id: 'new-year',
+      reason: 'schedule',
+    })
+    expect(resolvePreviewSkin(baseConfig, '2027-01-03')).toMatchObject({
+      id: 'new-year',
+      reason: 'schedule',
+    })
     expect(resolvePreviewSkin(baseConfig, '2026-06-01')).toMatchObject({
       id: 'default',
       reason: 'default',
@@ -115,15 +142,17 @@ describe('miniapp utils', () => {
     ])
   })
 
-  it('validates draft configurations and reports readable errors', () => {
+  it('validates draft configurations and reports readable errors via metadata map', () => {
     expect(validateMiniappDraft(baseConfig)).toBeNull()
 
     const badAnnual = cloneMiniappConfig(baseConfig)
     badAnnual.skins[1]!.schedule = { mode: 'annual', start: '02-31', end: '03-01' }
+    expect(validateMiniappDraft(badAnnual)).toContain('限时冰雪皮肤')
     expect(validateMiniappDraft(badAnnual)).toContain('MM-DD')
 
     const invertedRange = cloneMiniappConfig(baseConfig)
-    invertedRange.skins[1]!.schedule = { mode: 'range', start: '2026-12-29', end: '2026-12-10' }
+    invertedRange.skins[2]!.schedule = { mode: 'range', start: '2026-12-29', end: '2026-12-10' }
+    expect(validateMiniappDraft(invertedRange)).toContain('元旦跨年皮肤')
     expect(validateMiniappDraft(invertedRange)).toContain('早于')
 
     const badTaps = cloneMiniappConfig(baseConfig)
@@ -131,17 +160,28 @@ describe('miniapp utils', () => {
     expect(validateMiniappDraft(badTaps)).toContain('1–20')
   })
 
-  it('locks pet type for limited-time winter-snow skin', () => {
+  it('locks pet types for limited-time skins and resolves labels from catalog or fallback', () => {
     expect(getLockedPetForSkin('default')).toBeNull()
     expect(getLockedPetForSkin('winter-snow')).toBe('snowman')
+    expect(getLockedPetForSkin('new-year')).toBe('lantern')
+    expect(getSkinLabel('new-year')).toBe('元旦跨年皮肤')
+    expect(getPetLabel('lantern')).toBe('元旦小灯笼')
 
-    const wrongPet = cloneMiniappConfig(baseConfig)
-    wrongPet.skins[1]!.pet = 'zodiac'
-    wrongPet.skins[1]!.petYearOverride = 2024
-    expect(validateMiniappDraft(wrongPet)).toContain('圣诞雪人')
+    const wrongWinterPet = cloneMiniappConfig(baseConfig)
+    wrongWinterPet.skins[1]!.pet = 'zodiac'
+    wrongWinterPet.skins[1]!.petYearOverride = 2024
+    expect(validateMiniappDraft(wrongWinterPet)).toContain('圣诞雪人')
 
-    const healed = enforceLockedSkinPets(wrongPet)
-    expect(healed.skins[1]!.pet).toBe('snowman')
-    expect(healed.skins[1]!.petYearOverride).toBeNull()
+    const healedWinter = enforceLockedSkinPets(wrongWinterPet)
+    expect(healedWinter.skins[1]!.pet).toBe('snowman')
+    expect(healedWinter.skins[1]!.petYearOverride).toBeNull()
+
+    const wrongNewYearPet = cloneMiniappConfig(baseConfig)
+    wrongNewYearPet.skins[2]!.pet = 'snowman'
+    expect(validateMiniappDraft(wrongNewYearPet)).toContain('元旦小灯笼')
+
+    const healedNewYear = enforceLockedSkinPets(wrongNewYearPet)
+    expect(healedNewYear.skins[2]!.pet).toBe('lantern')
+    expect(healedNewYear.skins[2]!.petYearOverride).toBeNull()
   })
 })

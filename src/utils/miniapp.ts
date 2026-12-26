@@ -7,8 +7,82 @@ import type {
   MiniappSkinSchedule,
 } from '@/api/miniapp'
 
-export const LOCKED_SKIN_PETS: Partial<Record<MiniappSkinId, MiniappPetKind>> = {
-  'winter-snow': 'snowman',
+export type MiniappBadgeVariant = 'success' | 'info' | 'warning'
+
+export interface MiniappSkinMeta {
+  label: string
+  icon: string
+  badgeVariant: MiniappBadgeVariant
+  lockedPet: MiniappPetKind | null
+  defaultSchedule: { start: string; end: string }
+}
+
+export interface MiniappPetMeta {
+  label: string
+  previewLabel: string
+}
+
+export const SKIN_META: Readonly<Record<MiniappSkinId, MiniappSkinMeta>> = {
+  default: {
+    label: '默认皮肤',
+    icon: 'sun',
+    badgeVariant: 'success',
+    lockedPet: null,
+    defaultSchedule: { start: '01-01', end: '12-31' },
+  },
+  'winter-snow': {
+    label: '限时冰雪皮肤',
+    icon: 'snowflake',
+    badgeVariant: 'info',
+    lockedPet: 'snowman',
+    defaultSchedule: { start: '12-12', end: '12-27' },
+  },
+  'new-year': {
+    label: '元旦跨年皮肤',
+    icon: 'sparkles',
+    badgeVariant: 'warning',
+    lockedPet: 'lantern',
+    defaultSchedule: { start: '12-28', end: '01-05' },
+  },
+}
+
+export const PET_META: Readonly<Record<MiniappPetKind, MiniappPetMeta>> = {
+  zodiac: {
+    label: '当年生肖（按公历）',
+    previewLabel: '当年生肖（按公历）',
+  },
+  snowman: {
+    label: '圣诞雪人',
+    previewLabel: '圣诞帽小雪人',
+  },
+  lantern: {
+    label: '元旦小灯笼',
+    previewLabel: '元旦小灯笼',
+  },
+}
+
+export const LOCKED_SKIN_PETS: Partial<Record<MiniappSkinId, MiniappPetKind>> = Object.fromEntries(
+  (Object.entries(SKIN_META) as [MiniappSkinId, MiniappSkinMeta][])
+    .filter(([, meta]) => meta.lockedPet !== null)
+    .map(([id, meta]) => [id, meta.lockedPet as MiniappPetKind]),
+)
+
+export function getSkinMeta(skinId: MiniappSkinId): MiniappSkinMeta {
+  return SKIN_META[skinId] ?? SKIN_META.default
+}
+
+export function getSkinLabel(skinId: MiniappSkinId, catalog?: MiniappCatalog): string {
+  const fromCatalog = catalog?.skins.find((s) => s.id === skinId)?.label
+  return fromCatalog ?? SKIN_META[skinId]?.label ?? skinId
+}
+
+export function getPetLabel(petKind: MiniappPetKind, catalog?: MiniappCatalog): string {
+  const fromCatalog = catalog?.pets.find((p) => p.id === petKind)?.label
+  return fromCatalog ?? PET_META[petKind]?.label ?? petKind
+}
+
+export function getPetPreviewLabel(petKind: MiniappPetKind, catalog?: MiniappCatalog): string {
+  return PET_META[petKind]?.previewLabel ?? getPetLabel(petKind, catalog)
 }
 
 export function getLockedPetForSkin(
@@ -19,7 +93,7 @@ export function getLockedPetForSkin(
   if (fromCatalog && fromCatalog.lockedPet !== undefined) {
     return fromCatalog.lockedPet
   }
-  return LOCKED_SKIN_PETS[skinId] ?? null
+  return SKIN_META[skinId]?.lockedPet ?? null
 }
 
 export function enforceLockedSkinPets(
@@ -171,10 +245,10 @@ export function validateMiniappDraft(
   if (!ids.has(config.defaultSkin)) return '默认皮肤不存在于皮肤列表中'
   if (config.forceSkin && !ids.has(config.forceSkin)) return '强制覆盖皮肤不存在于皮肤列表中'
   for (const skin of config.skins) {
-    const label = skin.id === 'winter-snow' ? '限时冰雪皮肤' : '默认皮肤'
+    const label = getSkinLabel(skin.id, catalog)
     const lockedPet = getLockedPetForSkin(skin.id, catalog)
     if (lockedPet && skin.pet !== lockedPet) {
-      const petName = lockedPet === 'snowman' ? '圣诞雪人' : '当年生肖（按公历）'
+      const petName = getPetLabel(lockedPet, catalog)
       return `${label}已锁定宠物类型为「${petName}」，不可修改`
     }
     if (skin.schedule) {

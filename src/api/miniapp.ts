@@ -1,7 +1,7 @@
 import { api } from './client'
 
-export type MiniappSkinId = 'default' | 'winter-snow'
-export type MiniappPetKind = 'zodiac' | 'snowman'
+export type MiniappSkinId = 'default' | 'winter-snow' | 'new-year'
+export type MiniappPetKind = 'zodiac' | 'snowman' | 'lantern'
 
 export type MiniappSkinSchedule =
   { mode: 'annual'; start: string; end: string } | { mode: 'range'; start: string; end: string }
