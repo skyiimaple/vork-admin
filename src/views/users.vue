@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { computed, h, ref } from 'vue'
-import { VButton, VCheckbox, VInput } from 'vork-ui'
+import { VBadge, VButton, VCheckbox, VInput } from 'vork-ui'
 import { api, errorMessage } from '@/api/client'
 import type { RoleRecord, User } from '@/api/types'
 import ConfirmationDialog from '@/components/confirmation-dialog.vue'
@@ -25,8 +25,13 @@ const error = ref('')
 const dialogOpen = ref(false)
 const editing = ref<User | null>(null)
 const enabledFilter = ref<'ALL' | 'true' | 'false'>('ALL')
+const accountTypeFilter = ref<'ALL' | 'ADMIN' | 'SPACE'>('ALL')
 const roleFilter = ref('ALL')
 const roleAssignedFilter = ref<'ALL' | 'true' | 'false'>('ALL')
+
+function isSpaceUser(user: User): boolean {
+  return user.role === 'MEMBER' && user.roles.length === 0
+}
 
 const usersQuery = useQuery({
   queryKey: ['users'],
@@ -42,6 +47,8 @@ const rows = computed(() => {
   return (usersQuery.data.value?.users ?? []).filter((user) => {
     if (enabledFilter.value === 'true' && !user.enabled) return false
     if (enabledFilter.value === 'false' && user.enabled) return false
+    if (accountTypeFilter.value === 'SPACE' && !isSpaceUser(user)) return false
+    if (accountTypeFilter.value === 'ADMIN' && isSpaceUser(user)) return false
     if (roleFilter.value !== 'ALL' && !user.roles.some((role) => role.code === roleFilter.value))
       return false
     if (roleAssignedFilter.value === 'true' && !user.roles.length) return false
@@ -127,6 +134,17 @@ const columns: ColumnDef<ListFeatures, User>[] = [
     cell: ({ row }) => h('span', { class: 'font-medium' }, row.original.username),
   },
   {
+    id: 'accountType',
+    header: '账号类型',
+    accessorFn: (row) => (isSpaceUser(row) ? '协作空间' : '管理后台'),
+    cell: ({ row }) => {
+      const space = isSpaceUser(row.original)
+      return h(VBadge, { variant: space ? 'neutral' : 'accent' }, () =>
+        space ? '协作空间' : '管理后台',
+      )
+    },
+  },
+  {
     accessorKey: 'email',
     header: '邮箱',
     cell: ({ row }) => h('span', { class: 'text-muted-foreground' }, row.original.email || '—'),
@@ -198,6 +216,7 @@ const { table, globalFilter } = useClientTable(rows, columns)
 function resetFilters() {
   globalFilter.value = ''
   enabledFilter.value = 'ALL'
+  accountTypeFilter.value = 'ALL'
   roleFilter.value = 'ALL'
   roleAssignedFilter.value = 'ALL'
   table.setPageIndex(0)
@@ -216,7 +235,7 @@ function create() {
   </p>
   <list-frame
     title="用户"
-    description="管理系统用户与角色分配。"
+    description="管理系统用户、协作空间成员与角色分配。"
     fill-height
     @reset="resetFilters"
     @query="table.setPageIndex(0)"
@@ -235,6 +254,17 @@ function create() {
         prefix-icon="search"
         aria-label="关键词"
         clearable
+      />
+      <form-select
+        v-model="accountTypeFilter"
+        size="sm"
+        class="w-full"
+        aria-label="账号类型"
+        :options="[
+          { label: '全部账号', value: 'ALL' },
+          { label: '管理后台', value: 'ADMIN' },
+          { label: '协作空间', value: 'SPACE' },
+        ]"
       />
       <form-select
         v-model="enabledFilter"

@@ -8,7 +8,7 @@ export interface User {
   id: number
   username: string
   displayName: string
-  role: 'ADMIN' | 'EDITOR'
+  role: 'ADMIN' | 'EDITOR' | 'MEMBER'
   email: string | null
   enabled: boolean
   roles: RoleRef[]
