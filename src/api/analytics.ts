@@ -3,7 +3,7 @@ export interface AnalyticsAccount {
   username: string
   displayName: string
 }
-export type AnalyticsSite = 'all' | 'blog' | 'tool' | 'eat-what' | 'admin'
+export type AnalyticsSite = 'all' | 'blog' | 'tool' | 'eat-what' | 'admin' | 'gravity-hearth'
 export type AnalyticsDays = 1 | 7 | 30 | 90
 export interface AnalyticsVisitor {
   account?: AnalyticsAccount | null
@@ -66,5 +66,6 @@ export const siteLabels: Record<AnalyticsSite, string> = {
   blog: '博客',
   tool: '工具箱',
   'eat-what': '吃什么',
+  'gravity-hearth': '重力壁炉',
 }
 export { formatRegion as regionLabel } from '@/utils/region-label'
