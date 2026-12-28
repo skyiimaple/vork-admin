@@ -42,6 +42,7 @@ const groups = computed<SidebarGroup[]>(() => {
     '/blog-bookmarks',
     '/blog-archives',
     '/blog-profile',
+    '/blog-navigation',
     '/files',
     '/article-audit-logs',
   ])

@@ -21,6 +21,7 @@ export const navIcons: Record<string, string> = {
   package: 'package',
   bookmark: 'bookmark',
   history: 'history',
+  'link-2': 'link-2',
 }
 
 export function resolveNavIcon(icon: string | null | undefined): string {
@@ -191,13 +192,23 @@ export const fallbackNav: MenuNode[] = [
         children: [],
       },
       {
+        id: 26,
+        title: '导航与外链',
+        route: '/blog-navigation',
+        type: 'MENU',
+        icon: 'link-2',
+        permissionCode: 'article:write',
+        sortOrder: 8,
+        children: [],
+      },
+      {
         id: 19,
         title: '文件库',
         route: '/files',
         type: 'MENU',
         icon: 'folder',
         permissionCode: 'file:list',
-        sortOrder: 8,
+        sortOrder: 9,
         children: [],
       },
       {
@@ -207,7 +218,7 @@ export const fallbackNav: MenuNode[] = [
         type: 'MENU',
         icon: 'clipboard-list',
         permissionCode: 'article:list',
-        sortOrder: 9,
+        sortOrder: 10,
         children: [],
       },
     ],

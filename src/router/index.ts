@@ -123,6 +123,15 @@ export const router = createRouter({
           },
         },
         {
+          path: 'blog-navigation',
+          component: () => import('@/views/blog-navigation.vue'),
+          meta: {
+            title: '导航与外链',
+            group: 'blog',
+            permissionAny: ['article:list', 'article:write'],
+          },
+        },
+        {
           path: 'files',
           component: () => import('@/views/files.vue'),
           meta: { title: '文件库', group: 'blog', permission: 'file:list' },

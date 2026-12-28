@@ -88,7 +88,7 @@ export function getAdminBlogConfig() {
   return api<BlogConfigRecord>('/api/v1/admin/blog/config')
 }
 
-export function updateAdminBlogConfig(body: BlogConfigRecord) {
+export function updateAdminBlogConfig(body: Partial<BlogConfigRecord>) {
   return api<BlogConfigRecord>('/api/v1/admin/blog/config', {
     method: 'PUT',
     body: JSON.stringify(body),
