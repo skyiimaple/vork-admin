@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { VButton, VCard, VInput, VTextarea, useToast } from 'vork-ui'
 import { getAdminProfile, updateAdminProfile } from '@/api/blog-cms'
 import { errorMessage } from '@/api/client'
 import type { BlogProfileRecord } from '@/api/types'
+import ProfileImageField from '@/components/profile-image-field.vue'
+import { useAuthStore } from '@/stores/auth-store'
 
 const toast = useToast()
 const queryClient = useQueryClient()
+const auth = useAuthStore()
 const error = ref('')
+const canUpload = computed(() => auth.can('file:write'))
 
 const form = reactive<BlogProfileRecord>({
   author: 'Maple',
@@ -16,6 +20,11 @@ const form = reactive<BlogProfileRecord>({
   email: '',
   bio: '',
   aboutIntro: '',
+  avatarUrl: '',
+  miniappQrUrl: '',
+  miniappQrLabel: '小程序',
+  wechatQrUrl: '',
+  wechatQrLabel: '微信公众号',
   metrics: [],
   techStackGroups: [],
   capabilityMatrix: [],
@@ -40,6 +49,11 @@ watch(
     if (!data) return
     Object.assign(form, {
       ...data,
+      avatarUrl: data.avatarUrl ?? '',
+      miniappQrUrl: data.miniappQrUrl ?? '',
+      miniappQrLabel: data.miniappQrLabel || '小程序',
+      wechatQrUrl: data.wechatQrUrl ?? '',
+      wechatQrLabel: data.wechatQrLabel || '微信公众号',
       metrics: data.metrics.map((m) => ({ ...m })),
       techStackGroups: data.techStackGroups.map((g) => ({ label: g.label, items: [...g.items] })),
       capabilityMatrix: data.capabilityMatrix.map((c) => ({ title: c.title, items: [...c.items] })),
@@ -55,6 +69,11 @@ const saveProfile = useMutation({
   mutationFn: () => {
     const payload: BlogProfileRecord = {
       ...form,
+      avatarUrl: form.avatarUrl.trim(),
+      miniappQrUrl: form.miniappQrUrl.trim(),
+      miniappQrLabel: form.miniappQrLabel.trim() || '小程序',
+      wechatQrUrl: form.wechatQrUrl.trim(),
+      wechatQrLabel: form.wechatQrLabel.trim() || '微信公众号',
       metrics: form.metrics.filter((m) => m.value.trim() && m.label.trim()),
       techStackGroups: form.techStackGroups
         .map((g, idx) => ({
@@ -183,6 +202,55 @@ function addTimeline() {
           vork-ui 文档地址
           <v-input v-model="form.uiUrl" />
         </label>
+      </div>
+    </v-card>
+
+    <v-card class="space-y-4 p-5">
+      <div>
+        <h2 class="text-base font-semibold">头像与微信二维码（首页右侧名片展示）</h2>
+        <p class="text-muted-foreground mt-1 text-xs">
+          上传图片会自动存入公开文件库（分组 blog-profile），完成后点击右上角「保存配置」生效。
+        </p>
+      </div>
+      <div class="grid gap-4 md:grid-cols-3">
+        <profile-image-field
+          v-model="form.avatarUrl"
+          title="作者头像"
+          hint="留空时使用默认枫叶标识"
+          preview-shape="avatar"
+          upload-label="上传头像"
+          :can-upload="canUpload"
+        />
+        <profile-image-field
+          v-model="form.miniappQrUrl"
+          title="小程序二维码"
+          hint="建议正方形 PNG / JPG"
+          preview-shape="qr"
+          upload-label="上传二维码"
+          :can-upload="canUpload"
+        >
+          <template #extra>
+            <label class="flex flex-col gap-1 text-xs font-medium">
+              展示名称
+              <v-input v-model="form.miniappQrLabel" placeholder="小程序" />
+            </label>
+          </template>
+        </profile-image-field>
+        <profile-image-field
+          v-model="form.wechatQrUrl"
+          title="微信公众号二维码"
+          hint="建议正方形 PNG / JPG"
+          preview-shape="qr"
+          upload-label="上传二维码"
+          :can-upload="canUpload"
+        >
+          <template #extra>
+            <label class="flex flex-col gap-1 text-xs font-medium">
+              展示名称
+              <v-input v-model="form.wechatQrLabel" placeholder="微信公众号" />
+            </label>
+          </template>
+        </profile-image-field>
       </div>
     </v-card>
 

@@ -4,6 +4,8 @@ import {
   fileExtension,
   formatFileSize,
   previewKind,
+  resolvePublicMediaUrl,
+  validateImageUploadFile,
   validateUploadFile,
   visibilityLabel,
 } from './files'
@@ -39,4 +41,24 @@ it('rejects unsupported, empty and oversized uploads before calling the API', ()
   expect(validateUploadFile(new File([new Uint8Array(20 * 1024 * 1024 + 1)], 'big.pdf'))).toBe(
     '文件超过大小限制',
   )
+})
+
+it('validates image uploads and resolves public media URLs', () => {
+  expect(validateImageUploadFile(new File(['png'], 'qr.png', { type: 'image/png' }))).toBeNull()
+  expect(validateImageUploadFile(new File(['hello'], 'note.txt'))).toBe(
+    '仅支持上传 PNG、JPG、WEBP、GIF 或 SVG 图片',
+  )
+  expect(validateImageUploadFile(new File([], 'empty.png'))).toBe('不能上传空文件')
+
+  expect(resolvePublicMediaUrl('')).toBe('')
+  expect(resolvePublicMediaUrl('https://cdn.vorkweb.cn/avatar.png')).toBe(
+    'https://cdn.vorkweb.cn/avatar.png',
+  )
+  expect(resolvePublicMediaUrl('/api/v1/files/12/content', 'https://api.vorkweb.cn/')).toBe(
+    'https://api.vorkweb.cn/api/v1/files/12/content',
+  )
+  expect(resolvePublicMediaUrl('/api/v1/files/12/content')).toBe('/api/v1/files/12/content')
+  expect(resolvePublicMediaUrl('/images/avatar.png')).toBe('/images/avatar.png')
+  expect(resolvePublicMediaUrl('//evil.example/a.png')).toBe('')
+  expect(resolvePublicMediaUrl('javascript:alert(1)')).toBe('')
 })

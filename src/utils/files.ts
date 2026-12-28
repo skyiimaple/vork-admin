@@ -29,6 +29,7 @@ export type AllowedFileExtension = (typeof ALLOWED_FILE_EXTENSIONS)[number]
 export type FilePreviewKind = 'image' | 'video' | 'markdown' | 'text' | 'html' | 'pdf' | 'download'
 
 export const FILE_ACCEPT = ALLOWED_FILE_EXTENSIONS.map((ext) => `.${ext}`).join(',')
+export const IMAGE_ACCEPT = '.png,.jpg,.jpeg,.gif,.webp,.svg'
 
 export const VISIBILITY_LABELS: Record<FileVisibility, string> = {
   PUBLIC: '公开',
@@ -82,6 +83,24 @@ export function validateUploadFile(file: File): string | null {
   if (!file.size) return '不能上传空文件'
   if (file.size > FILE_MAX_BYTES) return '文件超过大小限制'
   return null
+}
+
+export function validateImageUploadFile(file: File): string | null {
+  const baseError = validateUploadFile(file)
+  if (baseError) return baseError
+  if (previewKind(fileExtension(file.name)) !== 'image') {
+    return '仅支持上传 PNG、JPG、WEBP、GIF 或 SVG 图片'
+  }
+  return null
+}
+
+export function resolvePublicMediaUrl(url: string | null | undefined, base = ''): string {
+  const trimmed = (url ?? '').trim()
+  if (!trimmed) return ''
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  if (trimmed.startsWith('/api/')) return `${base.replace(/\/$/, '')}${trimmed}`
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed
+  return ''
 }
 
 export function adminFileContentPath(id: number): string {
