@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { VButton, VInput, useToast } from 'vork-ui'
 import { apiBase, errorMessage } from '@/api/client'
-import { uploadAdminFile } from '@/api/files'
+import { uploadAdminAsset } from '@/api/files'
 import { IMAGE_ACCEPT, resolvePublicMediaUrl, validateImageUploadFile } from '@/utils/files'
 
 const props = withDefaults(
@@ -14,6 +14,9 @@ const props = withDefaults(
     previewShape?: 'avatar' | 'qr'
     canUpload?: boolean
     uploadLabel?: string
+    folder?: string
+    bizType?: string
+    bizId?: string
   }>(),
   {
     hint: '',
@@ -21,6 +24,9 @@ const props = withDefaults(
     previewShape: 'qr',
     canUpload: true,
     uploadLabel: '上传图片',
+    folder: 'blog-profile',
+    bizType: 'blog_profile',
+    bizId: '',
   },
 )
 
@@ -62,12 +68,13 @@ async function handleFileChange(event: Event) {
 
   uploading.value = true
   try {
-    const uploaded = await uploadAdminFile({
+    const uploaded = await uploadAdminAsset({
       file,
-      folder: 'blog-profile',
-      visibility: 'PUBLIC',
+      folder: props.folder,
+      bizType: props.bizType,
+      bizId: props.bizId || undefined,
     })
-    emit('update:modelValue', uploaded.contentPath)
+    emit('update:modelValue', uploaded.url)
     toast.success('图片已上传，点击右上角「保存配置」即可在博客生效')
   } catch (err) {
     toast.error(errorMessage(err))
@@ -79,19 +86,19 @@ async function handleFileChange(event: Event) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3 rounded-lg border p-3.5">
+  <div class="flex h-full flex-col gap-3 rounded-xl border p-4">
     <div>
       <div class="text-sm font-medium">{{ title }}</div>
       <p v-if="hint" class="text-muted-foreground mt-0.5 text-xs">{{ hint }}</p>
     </div>
 
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-3.5">
       <div
         v-if="previewSrc && !previewError"
         :class="
           previewShape === 'avatar'
-            ? 'h-20 w-20 shrink-0 overflow-hidden rounded-xl border'
-            : 'flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-white p-1.5'
+            ? 'h-24 w-24 shrink-0 overflow-hidden rounded-xl border'
+            : 'flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white p-1.5'
         "
       >
         <img
@@ -107,16 +114,12 @@ async function handleFileChange(event: Event) {
       </div>
       <div
         v-else
-        :class="
-          previewShape === 'avatar'
-            ? 'text-muted-foreground flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed text-center text-xs'
-            : 'text-muted-foreground flex h-28 w-28 shrink-0 items-center justify-center rounded-lg border border-dashed p-2 text-center text-xs'
-        "
+        class="text-muted-foreground flex h-24 w-24 shrink-0 items-center justify-center rounded-xl border border-dashed p-2 text-center text-xs"
       >
         {{ previewError ? '加载失败' : '未上传' }}
       </div>
 
-      <div class="flex min-w-0 flex-1 flex-col gap-2">
+      <div class="flex min-w-0 flex-1 flex-col items-start justify-center gap-2">
         <input
           ref="fileInput"
           type="file"
@@ -124,20 +127,27 @@ async function handleFileChange(event: Event) {
           :accept="IMAGE_ACCEPT"
           @change="handleFileChange"
         />
-        <div class="flex flex-wrap items-center gap-2">
-          <v-button
-            variant="outline"
-            size="sm"
-            :loading="uploading"
-            :disabled="!canUpload || uploading"
-            @click="triggerUpload"
-          >
-            {{ uploadLabel }}
-          </v-button>
-          <v-button v-if="modelValue" variant="ghost" size="sm" @click="clearValue">清除</v-button>
-        </div>
+        <v-button
+          variant="outline"
+          size="sm"
+          class="whitespace-nowrap"
+          :loading="uploading"
+          :disabled="!canUpload || uploading"
+          @click="triggerUpload"
+        >
+          {{ uploadLabel }}
+        </v-button>
+        <v-button
+          v-if="modelValue"
+          variant="ghost"
+          size="sm"
+          class="whitespace-nowrap"
+          @click="clearValue"
+        >
+          清除
+        </v-button>
         <p v-if="!canUpload" class="text-muted-foreground text-xs">
-          当前账号缺少 <code>file:write</code> 权限，请直接粘贴图片地址。
+          缺少 <code>file:write</code> 权限，请直接粘贴地址。
         </p>
       </div>
     </div>

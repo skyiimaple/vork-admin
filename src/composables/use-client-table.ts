@@ -15,7 +15,7 @@ function apply<T>(updater: Updater<T>, current: T): T {
   return updater
 }
 
-export function useClientTable<T extends { id: number }>(
+export function useClientTable<T extends { id: number | string }>(
   rows: Ref<T[]>,
   columns: ColumnDef<ListFeatures, T>[],
 ) {

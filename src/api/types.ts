@@ -191,6 +191,62 @@ export interface FileUploadInput extends FileWriteInput {
   file: File
 }
 
+export type AssetsVisibility = 'public' | 'private'
+
+export interface PublicAssetUploadInput {
+  file: File
+  folder?: string
+  key?: string
+  visibility?: AssetsVisibility
+  bizType?: string
+  bizId?: string
+}
+
+export interface PublicAssetUploadResult {
+  id: string
+  key: string
+  url: string
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  visibility?: AssetsVisibility
+  storage?: 'vork-assets' | 'local-files'
+}
+
+export interface AssetsObjectRecord {
+  id: string
+  key: string
+  visibility: AssetsVisibility
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  checksumSha256?: string
+  bizType: string | null
+  bizId: string | null
+  uploadedBy: string | null
+  url: string | null
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+export interface AssetsListQuery {
+  pageIndex?: number
+  pageSize?: number
+  visibility?: AssetsVisibility
+  prefix?: string
+  bizType?: string
+  bizId?: string
+  q?: string
+}
+
+export interface AssetsListPage {
+  configured: boolean
+  list: AssetsObjectRecord[]
+  total: number
+  pageIndex: number
+  pageSize: number
+}
+
 export interface RoleRecord {
   id: number
   name: string
@@ -271,12 +327,32 @@ export interface BlogBookmarkRecord {
   updatedAt: string | null
 }
 
+export interface BlogPrincipleItem {
+  title: string
+  description: string
+}
+
+export interface BlogEcosystemItem {
+  name: string
+  tag: string
+  description: string
+  url: string
+}
+
 export interface BlogProfileRecord {
   author: string
   role: string
   email: string
   bio: string
   aboutIntro: string
+  aboutStatus: string
+  aboutTagline: string
+  nowUpdatedAt: string
+  nowItems: string[]
+  principles: BlogPrincipleItem[]
+  ecosystemItems: BlogEcosystemItem[]
+  offlineTags: string[]
+  offlineNote: string
   avatarUrl: string
   miniappQrUrl: string
   miniappQrLabel: string

@@ -1,12 +1,17 @@
 import { api, apiBlob, apiForm } from './client'
 import type { Page } from './response'
 import type {
+  AssetsListPage,
+  AssetsListQuery,
+  AssetsObjectRecord,
   FileGroup,
   FileListQuery,
   FileObject,
   FileUploadInput,
   FileVisibility,
   FileWriteInput,
+  PublicAssetUploadInput,
+  PublicAssetUploadResult,
 } from './types'
 import { toQuery } from '@/utils/blog'
 import { adminFileContentPath } from '@/utils/files'
@@ -73,6 +78,42 @@ export function uploadAdminFile(input: FileUploadInput): Promise<FileObject> {
   return apiForm<Partial<FileObject> & { id: number }>('/api/v1/admin/files', body).then((file) =>
     normalizeFile(file),
   )
+}
+
+export function uploadAdminAsset(input: PublicAssetUploadInput): Promise<PublicAssetUploadResult> {
+  const body = new FormData()
+  if (input.folder?.trim()) body.append('folder', input.folder.trim())
+  if (input.key?.trim()) body.append('key', input.key.trim())
+  if (input.visibility) body.append('visibility', input.visibility)
+  if (input.bizType?.trim()) body.append('bizType', input.bizType.trim())
+  if (input.bizId?.trim()) body.append('bizId', input.bizId.trim())
+  body.append('file', input.file)
+  return apiForm<PublicAssetUploadResult>('/api/v1/admin/files/assets', body)
+}
+
+export async function listAdminAssets(query: AssetsListQuery = {}): Promise<AssetsListPage> {
+  const page = await api<Partial<AssetsListPage>>(
+    `/api/v1/admin/files/assets${toQuery({
+      pageIndex: query.pageIndex ?? 1,
+      pageSize: query.pageSize ?? 20,
+      visibility: query.visibility,
+      prefix: query.prefix,
+      bizType: query.bizType,
+      bizId: query.bizId,
+      q: query.q,
+    })}`,
+  )
+  return {
+    configured: Boolean(page.configured),
+    list: Array.isArray(page.list) ? (page.list as AssetsObjectRecord[]) : [],
+    total: Number(page.total ?? 0),
+    pageIndex: Number(page.pageIndex ?? query.pageIndex ?? 1),
+    pageSize: Number(page.pageSize ?? query.pageSize ?? 20),
+  }
+}
+
+export function deleteAdminAsset(id: string) {
+  return api<null>(`/api/v1/admin/files/assets/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 export function updateAdminFile(id: number, body: FileWriteInput): Promise<FileObject> {

@@ -1,4 +1,4 @@
-<script setup lang="ts" generic="T extends { id: number }">
+<script setup lang="ts" generic="T extends { id: number | string }">
 import { FlexRender, type Row, type Table } from '@tanstack/vue-table'
 import { computed } from 'vue'
 import {
