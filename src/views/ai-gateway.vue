@@ -175,8 +175,8 @@ const platformForm = reactive({
   name: '',
   protocol: 'openai_compatible' as AiProtocol,
   baseUrl: 'https://api.openai.com/v1',
-  defaultModel: 'gpt-4o-mini',
-  modelsText: 'gpt-4o-mini, gpt-4o',
+  defaultModel: 'gpt-6.1-sol',
+  modelsText: 'gpt-6.1-sol, gpt-6-astra',
   enabled: true,
   description: '',
 })
@@ -187,8 +187,8 @@ function openPlatformModal(platform: AiPlatformRecord | null) {
   platformForm.name = platform?.name ?? ''
   platformForm.protocol = platform?.protocol ?? 'openai_compatible'
   platformForm.baseUrl = platform?.baseUrl ?? 'https://api.openai.com/v1'
-  platformForm.defaultModel = platform?.defaultModel ?? 'gpt-4o-mini'
-  platformForm.modelsText = platform?.models.join(', ') ?? 'gpt-4o-mini'
+  platformForm.defaultModel = platform?.defaultModel ?? 'gpt-6.1-sol'
+  platformForm.modelsText = platform?.models.join(', ') ?? 'gpt-6.1-sol'
   platformForm.enabled = platform?.enabled ?? true
   platformForm.description = platform?.description ?? ''
   platformModalOpen.value = true
@@ -1183,7 +1183,7 @@ async function copyText(value: string, label: string) {
         </label>
         <label class="flex flex-col gap-1.5 text-sm font-medium">
           默认模型
-          <v-input v-model="platformForm.defaultModel" placeholder="gpt-4o-mini" mono />
+          <v-input v-model="platformForm.defaultModel" placeholder="gpt-6.1-sol" mono />
         </label>
       </div>
 
@@ -1194,7 +1194,7 @@ async function copyText(value: string, label: string) {
 
       <label class="flex flex-col gap-1.5 text-sm font-medium">
         支持模型列表（逗号分隔）
-        <v-input v-model="platformForm.modelsText" placeholder="gpt-4o-mini, gpt-4o" mono />
+        <v-input v-model="platformForm.modelsText" placeholder="gpt-6.1-sol, gpt-6-astra" mono />
       </label>
 
       <label class="flex flex-col gap-1.5 text-sm font-medium">
