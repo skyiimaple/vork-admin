@@ -51,23 +51,6 @@ export const NAV_PATH_PRESETS: Array<{ label: string; path: string }> = [
   { label: '关于', path: '/about' },
 ]
 
-export const HEADER_ICON_PRESETS: Array<{
-  label: string
-  icon: string
-  iconType: 'icon' | 'motion'
-}> = [
-  { label: 'brand-vork', icon: 'brand-vork', iconType: 'motion' },
-  { label: 'brand-vork-space', icon: 'brand-vork-space', iconType: 'motion' },
-  { label: 'toolbox', icon: 'toolbox', iconType: 'icon' },
-  { label: 'sparkles', icon: 'sparkles', iconType: 'icon' },
-  { label: 'github', icon: 'github', iconType: 'icon' },
-  { label: 'globe', icon: 'globe', iconType: 'icon' },
-  { label: 'rocket', icon: 'rocket', iconType: 'icon' },
-  { label: 'book-open', icon: 'book-open', iconType: 'icon' },
-  { label: 'code-xml', icon: 'code-xml', iconType: 'icon' },
-  { label: 'send', icon: 'send', iconType: 'icon' },
-]
-
 export function moveItem<T>(list: T[], index: number, delta: -1 | 1): T[] {
   const nextIndex = index + delta
   if (index < 0 || index >= list.length || nextIndex < 0 || nextIndex >= list.length) {
@@ -85,25 +68,74 @@ export function isSafeSiteOrHttpUrl(value: string): boolean {
   return (trimmed.startsWith('/') && !trimmed.startsWith('//')) || /^https?:\/\//i.test(trimmed)
 }
 
+export function normalizeLinkTarget(value: string): string {
+  const trimmed = value.trim()
+  if (trimmed === '/') return '/'
+  return trimmed.replace(/\/+$/, '').toLowerCase()
+}
+
+export function findNavDuplicate(
+  navItems: BlogNavItem[],
+  candidate: { label: string; path: string },
+): string | null {
+  const labelKey = candidate.label.trim().toLowerCase()
+  const pathKey = normalizeLinkTarget(candidate.path)
+  for (const item of navItems) {
+    if (labelKey && item.label.trim().toLowerCase() === labelKey) {
+      return `已存在同名导航「${candidate.label.trim()}」`
+    }
+    if (pathKey && normalizeLinkTarget(item.path) === pathKey) {
+      return `已存在相同路径「${candidate.path.trim()}」`
+    }
+  }
+  return null
+}
+
 export function validateBlogNavigation(
   navItems: BlogNavItem[],
   headerLinks: BlogHeaderLink[],
 ): string | null {
+  if (navItems.length > 12) return '顶部主导航最多支持 12 项'
+  if (headerLinks.length > 12) return '顶部右侧图标外链最多支持 12 项'
+
+  const seenNavLabels = new Set<string>()
+  const seenNavPaths = new Set<string>()
   for (const [idx, item] of navItems.entries()) {
-    if (!item.label.trim()) return `主导航第 ${idx + 1} 项的显示名称不能为空`
-    if (!isSafeSiteOrHttpUrl(item.path)) {
-      return `主导航「${item.label.trim()}」的链接必须为站内路径（以 / 开头）或 http/https URL`
+    const label = item.label.trim()
+    const path = item.path.trim()
+    if (!label) return `主导航第 ${idx + 1} 项的显示名称不能为空`
+    if (!isSafeSiteOrHttpUrl(path)) {
+      return `主导航「${label}」的链接必须为站内路径（以 / 开头）或 http/https URL`
     }
+    const labelKey = label.toLowerCase()
+    if (seenNavLabels.has(labelKey)) return `主导航不能包含重复名称「${label}」`
+    seenNavLabels.add(labelKey)
+
+    const pathKey = normalizeLinkTarget(path)
+    if (seenNavPaths.has(pathKey)) return `主导航不能包含重复路径「${path}」`
+    seenNavPaths.add(pathKey)
   }
+
+  const seenLinkLabels = new Set<string>()
+  const seenLinkUrls = new Set<string>()
   for (const [idx, link] of headerLinks.entries()) {
-    if (!link.label.trim()) return `右侧图标第 ${idx + 1} 项的名称不能为空`
-    if (!isSafeSiteOrHttpUrl(link.url)) {
-      return `右侧图标「${link.label.trim()}」的链接必须为站内路径（以 / 开头）或 http/https URL`
+    const label = link.label.trim()
+    const url = link.url.trim()
+    if (!label) return `右侧图标第 ${idx + 1} 项的名称不能为空`
+    if (!isSafeSiteOrHttpUrl(url)) {
+      return `右侧图标「${label}」的链接必须为站内路径（以 / 开头）或 http/https URL`
     }
     const icon = link.icon.trim()
     if (!icon || !/^[a-z0-9-]+$/.test(icon)) {
-      return `右侧图标「${link.label.trim()}」的图标名称仅支持小写字母、数字和短横线`
+      return `右侧图标「${label}」的图标名称仅支持小写字母、数字和短横线`
     }
+    const labelKey = label.toLowerCase()
+    if (seenLinkLabels.has(labelKey)) return `右侧外链不能包含重复名称「${label}」`
+    seenLinkLabels.add(labelKey)
+
+    const urlKey = normalizeLinkTarget(url)
+    if (seenLinkUrls.has(urlKey)) return `右侧外链不能包含重复链接「${url}」`
+    seenLinkUrls.add(urlKey)
   }
   return null
 }

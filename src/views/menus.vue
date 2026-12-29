@@ -9,6 +9,7 @@ import ConfirmationDialog from '@/components/confirmation-dialog.vue'
 import DataTable from '@/components/data-table.vue'
 import FormDialog from '@/components/form-dialog.vue'
 import FormSelect from '@/components/form-select.vue'
+import IconPicker from '@/components/icon-picker.vue'
 import type { ListFeatures } from '@/components/list-features'
 import ListFrame from '@/components/list-frame.vue'
 import RowMenu from '@/components/row-menu.vue'
@@ -275,9 +276,10 @@ function resetFilters() {
     <label class="flex flex-col gap-1.5 text-sm font-medium"
       >权限码<v-input v-model="form.permissionCode" placeholder="audit:list"
     /></label>
-    <label class="flex flex-col gap-1.5 text-sm font-medium"
-      >图标<v-input v-model="form.icon" placeholder="file-text"
-    /></label>
+    <div class="flex flex-col gap-1.5 text-sm font-medium">
+      <span>图标</span>
+      <icon-picker v-model="form.icon" mode="icon" clearable placeholder="选择菜单图标" />
+    </div>
     <label class="flex flex-col gap-1.5 text-sm font-medium"
       >排序<v-input
         :model-value="form.sortOrder"

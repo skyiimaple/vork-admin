@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_BLOG_HEADER_LINKS,
   DEFAULT_BLOG_NAV_ITEMS,
+  findNavDuplicate,
   isSafeSiteOrHttpUrl,
   moveItem,
+  normalizeLinkTarget,
   validateBlogNavigation,
 } from './blog-navigation'
 
@@ -53,5 +55,59 @@ describe('blog-navigation utils', () => {
         ],
       ),
     ).toContain('图标名称')
+
+    expect(normalizeLinkTarget('/')).toBe('/')
+    expect(normalizeLinkTarget(' /Posts/ ')).toBe('/posts')
+    expect(findNavDuplicate(DEFAULT_BLOG_NAV_ITEMS, { label: '文章', path: '/notes' })).toBe(
+      '已存在同名导航「文章」',
+    )
+    expect(findNavDuplicate(DEFAULT_BLOG_NAV_ITEMS, { label: '新菜单', path: '/posts/' })).toBe(
+      '已存在相同路径「/posts/」',
+    )
+    expect(
+      findNavDuplicate(DEFAULT_BLOG_NAV_ITEMS, { label: '开源书签', path: '/collection' }),
+    ).toBeNull()
+
+    expect(
+      validateBlogNavigation(
+        [
+          { label: '文章', path: '/posts', external: false, visible: true },
+          { label: '文章', path: '/notes', external: false, visible: true },
+        ],
+        [],
+      ),
+    ).toBe('主导航不能包含重复名称「文章」')
+    expect(
+      validateBlogNavigation(
+        [
+          { label: '文章', path: '/posts', external: false, visible: true },
+          { label: '技术', path: '/posts/', external: false, visible: true },
+        ],
+        [],
+      ),
+    ).toBe('主导航不能包含重复路径「/posts/」')
+    expect(
+      validateBlogNavigation(
+        [],
+        [
+          {
+            label: 'GitHub',
+            url: 'https://github.com/a',
+            iconType: 'icon',
+            icon: 'github',
+            visible: true,
+            external: true,
+          },
+          {
+            label: 'Repo',
+            url: 'https://github.com/a/',
+            iconType: 'icon',
+            icon: 'code-xml',
+            visible: true,
+            external: true,
+          },
+        ],
+      ),
+    ).toBe('右侧外链不能包含重复链接「https://github.com/a/」')
   })
 })

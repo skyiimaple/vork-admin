@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, ref, watch } from 'vue'
-import { VBadge, VButton, VCard, VIcon, VInput, VMotionSvg, VSwitch, useToast } from 'vork-ui'
+import { VButton, VCard, VIcon, VInput, VMotionSvg, VSwitch, useToast } from 'vork-ui'
 import { getAdminBlogConfig, updateAdminBlogConfig } from '@/api/blog-cms'
 import { errorMessage } from '@/api/client'
 import type { BlogHeaderLink, BlogNavItem } from '@/api/types'
-import FormSelect from '@/components/form-select.vue'
+import IconPicker from '@/components/icon-picker.vue'
 import {
   DEFAULT_BLOG_HEADER_LINKS,
   DEFAULT_BLOG_NAV_ITEMS,
-  HEADER_ICON_PRESETS,
   NAV_PATH_PRESETS,
+  findNavDuplicate,
   moveItem,
   validateBlogNavigation,
 } from '@/utils/blog-navigation'
@@ -21,11 +21,6 @@ const error = ref('')
 
 const navItems = ref<BlogNavItem[]>(DEFAULT_BLOG_NAV_ITEMS.map((item) => ({ ...item })))
 const headerLinks = ref<BlogHeaderLink[]>(DEFAULT_BLOG_HEADER_LINKS.map((item) => ({ ...item })))
-
-const iconTypeOptions = [
-  { label: '静态图标 (VIcon)', value: 'icon' },
-  { label: '动效图标 (VMotionSvg)', value: 'motion' },
-]
 
 const configQuery = useQuery({
   queryKey: ['blog-config'],
@@ -54,10 +49,25 @@ const previewHeaderLinks = computed(() =>
   headerLinks.value.filter((item) => item.visible && item.url.trim() && item.icon.trim()),
 )
 
+function isPresetAdded(preset: { label: string; path: string }): boolean {
+  return Boolean(findNavDuplicate(navItems.value, preset))
+}
+
 function addNavItem(preset?: { label: string; path: string }) {
+  if (navItems.value.length >= 12) {
+    toast.error('顶部主导航最多支持 12 项')
+    return
+  }
+  if (preset) {
+    const duplicate = findNavDuplicate(navItems.value, preset)
+    if (duplicate) {
+      toast.error(duplicate)
+      return
+    }
+  }
   navItems.value.push({
     label: preset?.label ?? '',
-    path: preset?.path ?? '/',
+    path: preset?.path ?? '',
     external: false,
     visible: true,
   })
@@ -72,6 +82,10 @@ function removeNavItem(index: number) {
 }
 
 function addHeaderLink() {
+  if (headerLinks.value.length >= 12) {
+    toast.error('顶部右侧图标外链最多支持 12 项')
+    return
+  }
   headerLinks.value.push({
     label: '',
     url: 'https://',
@@ -88,14 +102,6 @@ function moveHeaderLink(index: number, delta: -1 | 1) {
 
 function removeHeaderLink(index: number) {
   headerLinks.value.splice(index, 1)
-}
-
-function applyIconPreset(
-  link: BlogHeaderLink,
-  preset: { icon: string; iconType: 'icon' | 'motion' },
-) {
-  link.iconType = preset.iconType
-  link.icon = preset.icon
 }
 
 function resetDefaults() {
@@ -245,10 +251,13 @@ const saveConfig = useMutation({
           v-for="preset in NAV_PATH_PRESETS"
           :key="preset.path"
           type="button"
-          class="bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground rounded-md border px-2 py-0.5 transition-colors"
+          :disabled="isPresetAdded(preset)"
+          class="bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground rounded-md border px-2 py-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent"
+          :title="isPresetAdded(preset) ? '已存在相同名称或路径的导航项' : `添加 ${preset.label}`"
           @click="addNavItem(preset)"
         >
           {{ preset.label }} ({{ preset.path }})
+          <span v-if="isPresetAdded(preset)" class="ml-0.5">· 已添加</span>
         </button>
       </div>
 
@@ -336,7 +345,7 @@ const saveConfig = useMutation({
               />
               <v-icon v-else :name="link.icon" :size="18" />
             </div>
-            <div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <label class="flex flex-col gap-1 text-xs font-medium">
                 名称 / 悬停提示
                 <v-input v-model="link.label" placeholder="如：GitHub" />
@@ -346,75 +355,44 @@ const saveConfig = useMutation({
                 <v-input v-model="link.url" placeholder="https://..." />
               </label>
               <div class="flex flex-col gap-1 text-xs font-medium">
-                <span>图标类型</span>
-                <form-select
-                  :model-value="link.iconType"
-                  :options="iconTypeOptions"
-                  @update:model-value="link.iconType = $event === 'motion' ? 'motion' : 'icon'"
+                <span>图标</span>
+                <icon-picker
+                  v-model="link.icon"
+                  v-model:icon-type="link.iconType"
+                  mode="both"
+                  placeholder="选择图标"
                 />
               </div>
-              <label class="flex flex-col gap-1 text-xs font-medium">
-                图标名称
-                <v-input v-model="link.icon" placeholder="github / brand-vork" />
-              </label>
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-1.5 text-xs">
-              <span class="text-muted-foreground">常用图标：</span>
-              <button
-                v-for="preset in HEADER_ICON_PRESETS"
-                :key="`${preset.iconType}-${preset.icon}`"
-                type="button"
-                class="bg-muted/40 hover:bg-muted inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 transition-colors"
-                :class="
-                  link.icon === preset.icon && link.iconType === preset.iconType
-                    ? 'border-primary text-foreground'
-                    : 'text-muted-foreground'
-                "
-                @click="applyIconPreset(link, preset)"
-              >
-                <v-motion-svg
-                  v-if="preset.iconType === 'motion'"
-                  :name="preset.icon"
-                  :width="13"
-                  :height="13"
-                />
-                <v-icon v-else :name="preset.icon" :size="12" />
-                <span>{{ preset.label }}</span>
-                <v-badge v-if="preset.iconType === 'motion'" variant="info">动效</v-badge>
-              </button>
-            </div>
-
-            <div class="flex items-center gap-3">
-              <label class="flex items-center gap-1.5 text-xs">
-                <v-switch v-model="link.external" />
-                <span>新窗口</span>
-              </label>
-              <label class="flex items-center gap-1.5 text-xs">
-                <v-switch v-model="link.visible" />
-                <span>显示</span>
-              </label>
-              <div class="flex items-center gap-1">
-                <v-button
-                  variant="ghost"
-                  size="sm"
-                  icon="arrow-up"
-                  :disabled="idx === 0"
-                  aria-label="上移"
-                  @click="moveHeaderLink(idx, -1)"
-                />
-                <v-button
-                  variant="ghost"
-                  size="sm"
-                  icon="arrow-down"
-                  :disabled="idx === headerLinks.length - 1"
-                  aria-label="下移"
-                  @click="moveHeaderLink(idx, 1)"
-                />
-                <v-button variant="ghost" size="sm" @click="removeHeaderLink(idx)">删除</v-button>
-              </div>
+          <div class="flex flex-wrap items-center justify-end gap-3">
+            <label class="flex items-center gap-1.5 text-xs">
+              <v-switch v-model="link.external" />
+              <span>新窗口</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-xs">
+              <v-switch v-model="link.visible" />
+              <span>显示</span>
+            </label>
+            <div class="flex items-center gap-1">
+              <v-button
+                variant="ghost"
+                size="sm"
+                icon="arrow-up"
+                :disabled="idx === 0"
+                aria-label="上移"
+                @click="moveHeaderLink(idx, -1)"
+              />
+              <v-button
+                variant="ghost"
+                size="sm"
+                icon="arrow-down"
+                :disabled="idx === headerLinks.length - 1"
+                aria-label="下移"
+                @click="moveHeaderLink(idx, 1)"
+              />
+              <v-button variant="ghost" size="sm" @click="removeHeaderLink(idx)">删除</v-button>
             </div>
           </div>
         </div>
