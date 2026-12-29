@@ -34,11 +34,23 @@ const category = ref('ALL')
 const dialogOpen = ref(false)
 const editingId = ref<number | null>(null)
 
+const BOOKMARK_CATEGORY_OPTIONS = [
+  { label: 'GitHub', value: 'github' },
+  { label: 'Hugging Face', value: 'huggingface' },
+  { label: 'Skill', value: 'skill' },
+]
+
+const BOOKMARK_CATEGORY_LABELS: Record<string, string> = {
+  github: 'GitHub',
+  huggingface: 'Hugging Face',
+  skill: 'Skill',
+}
+
 const form = reactive({
   name: '',
   description: '',
   url: '',
-  category: 'AI 与 Agent',
+  category: 'github',
   added: new Date().toISOString().slice(0, 10),
   sortOrder: 0,
   visible: true,
@@ -65,7 +77,7 @@ function openCreate() {
     name: '',
     description: '',
     url: '',
-    category: 'AI 与 Agent',
+    category: 'github',
     added: new Date().toISOString().slice(0, 10),
     sortOrder: (total.value + 1) * 10,
     visible: true,
@@ -153,7 +165,11 @@ const columns: ColumnDef<ListFeatures, BlogBookmarkRecord>[] = [
         h('div', { class: 'text-muted-foreground mt-0.5 text-xs' }, row.original.description),
       ]),
   },
-  { accessorKey: 'category', header: '分类' },
+  {
+    accessorKey: 'category',
+    header: '分类',
+    cell: ({ row }) => BOOKMARK_CATEGORY_LABELS[row.original.category] ?? row.original.category,
+  },
   {
     accessorKey: 'url',
     header: '仓库地址',
@@ -245,14 +261,7 @@ function resetFilters() {
         size="sm"
         class="w-full"
         aria-label="分类"
-        :options="[
-          { label: '全部分类', value: 'ALL' },
-          { label: 'AI 与 Agent', value: 'AI 与 Agent' },
-          { label: '开发工具', value: '开发工具' },
-          { label: '应用与效率', value: '应用与效率' },
-          { label: '设计与创作', value: '设计与创作' },
-          { label: '数据与基础设施', value: '数据与基础设施' },
-        ]"
+        :options="[{ label: '全部分类', value: 'ALL' }, ...BOOKMARK_CATEGORY_OPTIONS]"
       />
     </template>
     <data-table
@@ -282,7 +291,7 @@ function resetFilters() {
     </label>
     <label class="flex flex-col gap-1.5 text-sm font-medium">
       分类
-      <v-input v-model="form.category" placeholder="如 AI 与 Agent" />
+      <form-select v-model="form.category" :options="BOOKMARK_CATEGORY_OPTIONS" />
     </label>
     <label class="flex flex-col gap-1.5 text-sm font-medium">
       仓库 URL

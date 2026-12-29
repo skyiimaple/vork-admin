@@ -204,7 +204,7 @@ function setPageSize(value: number) {
 </script>
 
 <template>
-  <div class="data-table-frame" :style="{ '--admin-actions-width': actionsWidth }">
+  <div class="data-table-frame">
     <v-data-table
       :columns="vColumns"
       :rows="vRows"
@@ -217,6 +217,7 @@ function setPageSize(value: number) {
       :selected-keys="selectedKeys"
       :fixed-selection="fixedSelection"
       :fixed-actions="fixedActions"
+      :actions-width="actionsWidth"
       :column-settings="columnSettings"
       :storage-key="storageKey"
       :loading="loading"

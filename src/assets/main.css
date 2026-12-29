@@ -1347,6 +1347,7 @@ body {
   min-width: 0;
   min-height: 0;
 }
+.data-table-frame .vk-table-header-bar,
 .data-table-frame .vk-table-header-wrap {
   flex: 0 0 auto;
 }
@@ -1359,8 +1360,6 @@ body {
   overscroll-behavior: contain;
 }
 .data-table-frame .vk-table__cell--actions {
-  width: var(--admin-actions-width, 188px);
-  min-width: var(--admin-actions-width, 188px);
   text-align: left;
   white-space: nowrap;
 }

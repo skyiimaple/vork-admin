@@ -268,7 +268,7 @@ function sendReply() {
       :remote="{ pageIndex, pageSize, total }"
       column-settings
       storage-key="vork-admin:table:blog-comments"
-      actions-width="196px"
+      actions-width="208px"
       @page-change="pageIndex = $event"
     >
       <template #empty>
