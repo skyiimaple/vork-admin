@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { computed, h, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { VBadge, VButton, VCheckbox, VInput } from 'vork-ui'
+import { VBadge, VButton, VCheckbox, VInput, VTextClamp } from 'vork-ui'
 import {
   deleteAdminPost,
   getAdminPost,
@@ -124,20 +124,38 @@ const columns: ColumnDef<ListFeatures, PostSummary>[] = [
   {
     accessorKey: 'title',
     header: '标题',
+    meta: { minWidth: '280px', wrap: true },
     cell: ({ row }) =>
-      h('div', [
-        h('div', { class: 'flex flex-wrap items-center gap-1.5' }, [
-          h('span', { class: 'font-medium' }, row.original.title),
-          row.original.featured ? h(VBadge, { tone: 'warning' }, () => '精选') : null,
-        ]),
-        row.original.summary
-          ? h('div', { class: 'text-muted-foreground mt-0.5 text-sm' }, row.original.summary)
-          : null,
+      h('div', { class: 'flex flex-wrap items-center gap-1.5' }, [
+        h(
+          'span',
+          { class: 'font-medium line-clamp-2', title: row.original.title },
+          row.original.title,
+        ),
+        row.original.featured ? h(VBadge, { tone: 'warning' }, () => '精选') : null,
       ]),
+  },
+  {
+    accessorKey: 'summary',
+    header: '摘要',
+    meta: { minWidth: '300px', wrap: true },
+    cell: ({ row }) =>
+      row.original.summary
+        ? h(
+            'div',
+            { class: 'text-muted-foreground text-sm' },
+            h(VTextClamp, {
+              text: row.original.summary,
+              lines: 2,
+              mode: 'popover',
+            }),
+          )
+        : h('span', { class: 'text-muted-foreground' }, '—'),
   },
   {
     accessorKey: 'contentType',
     header: '类型',
+    meta: { width: '104px' },
     cell: ({ row }) => contentTypeLabel(row.original.contentType),
   },
   {
@@ -408,7 +426,7 @@ const categoryOptions = computed(() => [
       :remote="{ pageIndex, pageSize, total }"
       column-settings
       storage-key="vork-admin:table:articles"
-      actions-width="196px"
+      actions-width="220px"
       @page-change="pageIndex = $event"
     >
       <template #empty>
