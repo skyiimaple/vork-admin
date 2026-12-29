@@ -1,7 +1,7 @@
 import { VueQueryPlugin } from '@tanstack/vue-query'
 import { createPinia } from 'pinia'
 import { createApp, nextTick } from 'vue'
-import { hasIcon, registerIcons, type SvgNode } from 'vork-ui'
+import { hasIcon, loadRemoteIcons, registerIcons, type SvgNode } from 'vork-ui'
 import { postPageView, readVisitorId, trackPageViews } from './analytics'
 import { readToken } from './api/client'
 import App from './app.vue'
@@ -59,6 +59,14 @@ const syncedIcons: Record<string, readonly SvgNode[]> = {
 }
 
 registerIcons(Object.fromEntries(Object.entries(syncedIcons).filter(([name]) => !hasIcon(name))))
+
+const rawAssetsBase = import.meta.env.VITE_ASSETS_BASE_URL
+const assetsBase = (rawAssetsBase === undefined ? 'https://image.vorkweb.cn' : rawAssetsBase)
+  .trim()
+  .replace(/\/+$/, '')
+if (assetsBase && assetsBase !== 'off') {
+  void loadRemoteIcons(`${assetsBase}/icons/manifest.json`).catch(() => {})
+}
 
 trackPageViews(router, nextTick, (path) => {
   postPageView({
