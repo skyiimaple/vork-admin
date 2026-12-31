@@ -1356,8 +1356,15 @@ body {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+}
+.list-frame--fill .data-table-frame .vk-table-wrap,
+.list-frame--fill .data-table-frame .vk-table-body-wrap,
+.data-table-frame .vk-table-wrap--scrollable {
+  overflow-y: auto;
 }
 .data-table-frame .vk-table__cell--actions {
   text-align: left;
@@ -1440,9 +1447,12 @@ body:has(.admin-shell-root),
   overflow: hidden;
 }
 .vk-shell__content,
-.admin-page,
-.data-table__scroll {
+.admin-page {
   overscroll-behavior: contain;
+}
+.data-table__scroll {
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
 }
 .admin-page:has(.list-frame--fill) {
   padding: 12px 16px 16px;
