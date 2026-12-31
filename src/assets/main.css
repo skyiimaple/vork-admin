@@ -1389,6 +1389,32 @@ body {
   flex: 0 0 auto;
   width: 100%;
 }
+.bookmarks-table .vk-table--body {
+  transition: opacity 0.14s ease;
+}
+.bookmarks-table.is-page-fetching .vk-table--body {
+  opacity: 0.55;
+}
+.bookmarks-table.is-page-enter .vk-table--body {
+  animation: bookmarks-page-enter 0.16s ease;
+}
+@keyframes bookmarks-page-enter {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bookmarks-table .vk-table--body,
+  .bookmarks-table.is-page-fetching .vk-table--body,
+  .bookmarks-table.is-page-enter .vk-table--body {
+    opacity: 1;
+    animation: none;
+    transition: none;
+  }
+}
 .list-frame__drawer-actions {
   display: flex;
   justify-content: flex-end;

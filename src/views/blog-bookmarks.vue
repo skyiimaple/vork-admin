@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import type { ColumnDef } from '@tanstack/vue-table'
-import { computed, h, reactive, ref, watch } from 'vue'
+import { computed, h, nextTick, onUnmounted, reactive, ref, watch } from 'vue'
 import { VButton, VInput, VSwitch, VTextarea, useToast } from 'vork-ui'
 import {
   createAdminBookmark,
@@ -10,6 +10,7 @@ import {
   updateAdminBookmark,
 } from '@/api/blog-cms'
 import { errorMessage } from '@/api/client'
+import type { Page } from '@/api/response'
 import type { BlogBookmarkRecord } from '@/api/types'
 import ConfirmationDialog from '@/components/confirmation-dialog.vue'
 import DataTable from '@/components/data-table.vue'
@@ -56,20 +57,64 @@ const form = reactive({
   visible: true,
 })
 
-const filters = computed(() => ({
+type BookmarkFilters = {
+  pageIndex: number
+  pageSize: number
+  category?: string
+  q?: string
+}
+
+const filters = computed((): BookmarkFilters => ({
   pageIndex: pageIndex.value,
   pageSize,
   category: category.value === 'ALL' ? undefined : category.value,
   q: keyword.value.trim() || undefined,
 }))
 
+function keepPagedBookmarks(
+  previousData: Page<BlogBookmarkRecord> | undefined,
+  previousQuery: { queryKey: readonly unknown[] } | undefined,
+) {
+  const previousFilters = previousQuery?.queryKey[1] as BookmarkFilters | undefined
+  if (!previousData || !previousFilters) return undefined
+  if (
+    previousFilters.category !== filters.value.category ||
+    previousFilters.q !== filters.value.q
+  ) {
+    return undefined
+  }
+  return previousData
+}
+
 const bookmarksQuery = useQuery({
   queryKey: computed(() => ['blog-bookmarks', filters.value]),
   queryFn: () => listAdminBookmarks(filters.value),
+  placeholderData: keepPagedBookmarks,
 })
 
 const rows = computed(() => bookmarksQuery.data.value?.list ?? [])
 const total = computed(() => bookmarksQuery.data.value?.total ?? 0)
+const pageFetching = computed(() => bookmarksQuery.isPlaceholderData.value)
+const pageEnter = ref(false)
+let pageEnterTimer = 0
+
+watch(
+  () => bookmarksQuery.dataUpdatedAt.value,
+  async (updatedAt, previousUpdatedAt) => {
+    if (!previousUpdatedAt || !updatedAt) return
+    pageEnter.value = false
+    await nextTick()
+    pageEnter.value = true
+    window.clearTimeout(pageEnterTimer)
+    pageEnterTimer = window.setTimeout(() => {
+      pageEnter.value = false
+    }, 180)
+  },
+)
+
+onUnmounted(() => {
+  window.clearTimeout(pageEnterTimer)
+})
 
 function openCreate() {
   editingId.value = null
@@ -265,11 +310,17 @@ function resetFilters() {
       />
     </template>
     <data-table
+      class="bookmarks-table"
+      :class="{
+        'is-page-fetching': pageFetching,
+        'is-page-enter': pageEnter,
+      }"
       :table="table"
       :remote="{ pageIndex, pageSize, total }"
       column-settings
       storage-key="vork-admin:table:blog-bookmarks"
       actions-width="196px"
+      :aria-busy="bookmarksQuery.isFetching.value"
       @page-change="pageIndex = $event"
     >
       <template #empty>
